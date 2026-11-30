@@ -1,0 +1,13 @@
+# Training on a laptop (the synthetic sample) or anywhere else. The Kaggle notebook installs its own copy
+# on top of Kaggle's preinstalled PyTorch. Versions checked together on 23 Nov 2026.
+# On Windows, plain `pip install` of torch gives the CPU build, which is what a laptop without an NVIDIA GPU needs.
+-r requirements-serve.txt
+torch==2.15.0
+open_clip_torch==4.2.2
+implicit==0.7.3
+lightgbm==4.7.0
+scikit-learn==1.9.1     # LightGBM's LGBMRanker API needs it
+scipy==1.18.1
+pyyaml==6.0.4
+onnx==1.23.2
+onnxscript==0.7.2       # PyTorch's ONNX exporter needs it

@@ -1,0 +1,13 @@
+data/
+artifacts/
+.git/
+**/__pycache__/
+*.zip
+tests/
+docs/
+kaggle/
+.venv/
+.env
+*.egg-info/
+.pytest_cache/
+.ruff_cache/

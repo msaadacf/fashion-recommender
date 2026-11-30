@@ -1,0 +1,33 @@
+# Synthetic sample (python -m fashionrec.data.synth). Runs on a laptop CPU in a few minutes.
+data:
+  raw_dir: data/sample
+  work_dir: data/work_sample
+  weeks_history: 16
+  max_customers: null
+  eval_users: null
+encoder:
+  kind: dev            # no model download; switch to clip to try the real encoder
+  image_size_stored: 128
+als:
+  factors: 32
+  iterations: 10
+lightgcn:
+  dim: 32
+  epochs: 40
+  batch_size: 4096
+  lr: 0.01
+two_tower:
+  dim: 32
+  hidden: 128
+  epochs: 10
+  batch_size: 512
+  target_weeks: 6
+ranker:
+  k_per_source: 30
+  train_users: null
+  lgbm_estimators: 200
+  lgbm_leaves: 31
+  deepfm_epochs: 8
+  deepfm_batch: 2048
+artifacts_dir: artifacts/sample
+device: cpu

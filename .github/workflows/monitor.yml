@@ -1,0 +1,28 @@
+# Daily health check of the live app: endpoints answer, latency is sane, recommendations exist.
+name: monitor
+on:
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+jobs:
+  check:
+    if: vars.APP_URL != ''          # set after the first deploy (guide Part 10.3)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe the live API
+        env:
+          URL: ${{ vars.APP_URL }}
+          TEAM_KEY: ${{ secrets.TEAM_KEY }}
+        run: |
+          set -e
+          t() { curl -fsS -o /dev/null -w "%{time_total}" "$1"; }
+          echo "cold start + health: $(t "$URL/health")s"
+          C=$(curl -fsS "$URL/api/customers/sample?n=1" | python3 -c "import json,sys; print(json.load(sys.stdin)[0]['customer_id'])")
+          M=$(curl -fsS "$URL/api/config" | python3 -c "import json,sys; print(json.load(sys.stdin)['models'][0])")
+          # naming the ranker keeps these probe calls out of the A/B test numbers
+          echo "recommend: $(t "$URL/api/recommend/$C?model=$M")s"
+          echo "search:    $(t "$URL/api/search?q=black%20dress")s"
+          N=$(curl -fsS "$URL/api/recommend/$C?model=$M" | python3 -c "import json,sys; print(len(json.load(sys.stdin)['items']))")
+          test "$N" -eq 12
+          curl -fsS -H "X-Team-Key: $TEAM_KEY" "$URL/api/metrics/online" | tee -a "$GITHUB_STEP_SUMMARY"

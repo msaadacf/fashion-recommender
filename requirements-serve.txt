@@ -1,0 +1,14 @@
+# API container (no PyTorch: CLIP and the user tower run through onnxruntime).
+# Versions checked together on 23 Nov 2026 (Python 3.12, Linux and Windows wheels).
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+numpy==2.5.5
+pandas==3.1.1
+pyarrow==26.0.1
+onnxruntime==1.32.0
+pillow==13.0.0
+regex==2026.11.19
+psycopg[binary]==3.3.9
+boto3==1.44.10
+python-multipart==0.0.34
+pydantic==2.14.4

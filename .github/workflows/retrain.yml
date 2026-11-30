@@ -1,0 +1,62 @@
+# Monthly (or manual) retrain: runs the training notebook on a Kaggle GPU, publishes the new
+# model version to R2 + Neon, then redeploys Cloud Run so it loads the new version.
+name: retrain
+on:
+  schedule:
+    - cron: "0 4 1 * *"     # 04:00 UTC on the 1st of every month
+  workflow_dispatch:
+
+jobs:
+  train:
+    # the monthly schedule only runs once you set the variable ENABLE_RETRAIN=true (guide Part 11)
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_RETRAIN == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+      KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}              # legacy kaggle.json key, or
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}  # newer single API token
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install kaggle boto3 "psycopg[binary]" pandas pyarrow numpy
+
+      - name: Start the Kaggle GPU run
+        run: |
+          sed -i "s/KAGGLE_USERNAME/$KAGGLE_USERNAME/" kaggle/kernel-metadata.json
+          sed -i "s#https://github.com/YOUR_GITHUB_USERNAME/fashion-recommender.git#https://github.com/${GITHUB_REPOSITORY}.git#" kaggle/build_notebook.py
+          python kaggle/build_notebook.py
+          kaggle kernels push -p kaggle
+
+      - name: Wait for it to finish
+        run: |
+          for i in $(seq 1 64); do
+            sleep 300
+            s=$(kaggle kernels status "$KAGGLE_USERNAME/fashionrec-train" || true)
+            echo "$(date -u +%H:%M) $s"
+            case "$s" in
+              *COMPLETE*|*complete*) exit 0 ;;
+              *ERROR*|*error*|*CANCEL*|*cancel*) exit 1 ;;
+            esac
+          done
+          exit 1
+
+      - name: Download model artifacts
+        run: kaggle kernels output "$KAGGLE_USERNAME/fashionrec-train" -p out && ls -la out/artifacts
+
+      - name: Publish (Neon tables, then R2 version + LATEST pointer)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          python scripts/load_postgres.py --artifacts out/artifacts
+          python scripts/upload_r2.py publish --src out/artifacts --bucket fashion-models --version "v$(date -u +%Y%m%d)-${GITHUB_RUN_NUMBER}"
+
+  deploy:
+    needs: train
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit

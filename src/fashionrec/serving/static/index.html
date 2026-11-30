@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fitted · Fashion Recommender</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#faf8f5;--panel:#fff;--ink:#1d1b19;--muted:#6f6a64;--line:#e8e3dc;--accent:#b5452f;--accent-soft:#f6e3dd;--ok:#2f7d4f;--chip:#f1ede7;--team:#27465e;--team-soft:#e3ebf2;--shadow:0 1px 2px rgba(0,0,0,.04),0 4px 14px rgba(0,0,0,.05)}
+@media (prefers-color-scheme:dark){:root{--bg:#141312;--panel:#1d1c1a;--ink:#f1ede7;--muted:#a49d94;--line:#34312d;--accent:#e2735b;--accent-soft:#3a2520;--chip:#2a2825;--team:#8db4d4;--team-soft:#1f2c37;--shadow:none}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+header{display:flex;align-items:center;gap:24px;padding:18px 28px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+body.team header{border-bottom:3px solid var(--team)}
+.brand{font-family:"Playfair Display",serif;font-size:26px;letter-spacing:.5px}.brand small{font:500 12px Inter;color:var(--muted);margin-left:10px;letter-spacing:0}
+.teamtag{display:none;background:var(--team);color:var(--bg);font:700 11px Inter;letter-spacing:.6px;padding:3px 9px;border-radius:999px;vertical-align:middle;margin-left:8px}body.team .teamtag{display:inline-block}
+nav{display:flex;gap:4px;flex-wrap:wrap}nav[hidden]{display:none}nav button{border:0;background:none;padding:8px 14px;border-radius:999px;font:500 14px Inter;color:var(--muted);cursor:pointer}
+nav button.on{background:var(--ink);color:var(--bg)}nav button:hover:not(.on){background:var(--chip)}
+.spacer{flex:1}.headlink{color:var(--muted);font-size:13px;text-decoration:none}.headlink:hover{color:var(--ink)}
+main{max-width:1280px;margin:0 auto;padding:24px 28px 40px}section{display:none}section.on{display:block}
+footer{max-width:1280px;margin:0 auto;padding:0 28px 40px;color:var(--muted);font-size:12px;display:flex;gap:16px;flex-wrap:wrap}footer a{color:var(--muted)}body.team footer .shoponly{display:none}
+h2{font:600 22px "Playfair Display",serif;margin:0 0 4px}.sub{color:var(--muted);margin:0 0 18px;max-width:760px}
+h3{font:600 15px Inter;margin:22px 0 10px}
+.layout{display:grid;grid-template-columns:280px 1fr;gap:24px}@media(max-width:860px){.layout{grid-template-columns:1fr}main{padding:16px}header{padding:14px 16px;gap:12px}footer{padding:0 16px 30px}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--shadow)}
+.label{font-weight:600;font-size:13px;margin-bottom:2px}.hint{color:var(--muted);font-size:12px;margin:0 0 10px}
+.cust{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:9px 12px;margin-bottom:8px;cursor:pointer;color:var(--ink);font:13px Inter}
+.cust.on{border-color:var(--accent);background:var(--accent-soft)}.cust b{font-family:ui-monospace,monospace;font-weight:500}.cust span{color:var(--muted);display:block;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px}.grid.small{grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;position:relative;transition:transform .12s}
+.card:hover{transform:translateY(-2px)}.card .img{aspect-ratio:2/3;background:var(--chip);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.card img{width:100%;height:100%;object-fit:cover}.noimg{color:var(--muted);font-size:12px;padding:8px;text-align:center}
+.card .meta{padding:8px 10px 10px}.card .name{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.card .det{color:var(--muted);font-size:12px}
+.reason{display:inline-block;margin-top:6px;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:1px 8px;font-size:11px;font-weight:600}
+.badge{position:absolute;top:8px;left:8px;background:var(--ink);color:var(--bg);font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;letter-spacing:.4px}
+.heart{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(255,255,255,.9);color:#1d1b19;cursor:pointer;font-size:15px}
+.heart.on{background:var(--accent);color:#fff}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}input[type=text],input[type=password],select{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;padding:9px 12px;font:14px Inter;min-width:0}
+input[type=text],input[type=password]{flex:1}.btn{border:0;background:var(--ink);color:var(--bg);border-radius:10px;padding:9px 16px;font:600 14px Inter;cursor:pointer}.btn.ghost{background:var(--chip);color:var(--ink)}
+.btn.like.on{background:var(--accent);color:#fff}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;color:var(--ink)}
+.drop{display:block;border:2px dashed var(--line);border-radius:14px;padding:28px;text-align:center;color:var(--muted);cursor:pointer}.drop.hover{border-color:var(--accent);background:var(--accent-soft)}
+.drop img{max-height:220px;border-radius:10px;display:block;margin:0 auto 10px}
+.pill{display:inline-block;background:var(--chip);border-radius:999px;padding:2px 10px;font-size:12px;margin-right:6px}
+details.how{margin-top:28px;border-top:1px solid var(--line);padding-top:12px;color:var(--muted);font-size:13px}details.how summary{cursor:pointer;font-weight:600;color:var(--ink)}details.how p{max-width:760px}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto}
+tr.best td{font-weight:700}.bar{height:8px;background:var(--accent);border-radius:4px}.barbase{height:3px;background:var(--muted);border-radius:2px;margin-top:2px;opacity:.6}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:8px}.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.kpi b{display:block;font-size:22px}.kpi span{color:var(--muted);font-size:12px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto;z-index:10}.modal.on{display:flex}
+.sheet{background:var(--bg);border-radius:16px;max-width:980px;width:100%;padding:22px;position:relative}.close{position:absolute;right:14px;top:10px;border:0;background:none;font-size:26px;cursor:pointer;color:var(--ink)}
+.detail{display:grid;grid-template-columns:220px 1fr;gap:20px}@media(max-width:640px){.detail{grid-template-columns:1fr}}.detail img{width:100%;border-radius:12px}
+.muted{color:var(--muted)}.empty{color:var(--muted);padding:30px;text-align:center;grid-column:1/-1}.loading{opacity:.5;pointer-events:none}
+.mono{font-family:ui-monospace,monospace;font-size:12px}.err{color:var(--accent);font-size:13px;margin-top:8px}
+.gate{max-width:440px;margin:40px auto}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Fitted<span class="teamtag">TEAM</span><small id="tagline">Clothes picked for you</small></div>
+  <nav id="nav-shop">
+    <button data-tab="foryou" class="on">For you</button>
+    <button data-tab="newshopper">New shopper</button>
+    <button data-tab="photo">Shop by photo</button>
+    <button data-tab="search">Search</button>
+  </nav>
+  <nav id="nav-team" hidden>
+    <button data-tab="target" class="on">Campaign targeting</button>
+    <button data-tab="report">Model report</button>
+  </nav>
+  <div class="spacer"></div>
+  <a class="headlink" id="backtoshop" href="#shop" hidden>Back to the shop</a>
+</header>
+<main>
+<!-- ================= shopper view ================= -->
+<section id="foryou" class="on">
+  <h2>Picked for you</h2>
+  <p class="sub">Your top 12, based on what you bought before and what shoppers like you went on to buy.</p>
+  <div class="layout">
+    <div class="panel">
+      <div class="label">Demo: sign in as a customer</div>
+      <p class="hint">This demo has no real logins, so choose a customer from the dataset to see the shop through their eyes.</p>
+      <div id="custlist"></div>
+      <button class="btn ghost" id="shuffle" style="width:100%">Show other customers</button>
+      <div class="row" style="margin-top:12px"><input type="text" id="cid" placeholder="Or paste a customer id"><button class="btn" id="cidgo">Go</button></div>
+    </div>
+    <div>
+      <div id="custhead" class="muted">Choose a customer to sign in.</div>
+      <h3 id="recshead">Picked for you</h3><div id="recs" class="grid"></div>
+      <h3>Your recent purchases</h3><div id="hist" class="grid small"></div>
+    </div>
+  </div>
+  <details class="how" id="howforyou"><summary>How this works</summary>
+    <p>Several models suggest candidates (repeat purchases, ALS and LightGCN collaborative filtering, and a two-tower network that uses CLIP image and text features), then a ranker puts them in order. Each customer is assigned to one ranker, LightGBM or DeepFM, for the A/B test, and clicks on these picks are counted per ranker in the team's Model report.</p>
+    <div class="row"><label for="model">Preview one ranker:</label><select id="model"><option value="auto">Use the A/B assignment</option></select><span id="abnote"></span></div>
+    <p>A preview of a named ranker is not counted in the A/B test, so clicks made while previewing are not logged.</p>
+  </details>
+</section>
+
+<section id="newshopper">
+  <h2>New here? Tap what you like</h2>
+  <p class="sub">Heart a few products and we'll pick more like them straight away. No account needed.</p>
+  <div class="row" style="margin-bottom:14px"><span class="muted" id="likedcount">Nothing liked yet</span><button class="btn ghost" id="resetlikes">Start over</button></div>
+  <h3>Picked for you</h3><div id="nsrecs" class="grid"><div class="empty">Heart a few products below to start.</div></div>
+  <h3>Trending now</h3><div id="nsbrowse" class="grid small"></div>
+  <details class="how"><summary>How this works</summary>
+    <p>The two-tower model's customer side runs live in the API on the products you liked, so a shopper with no purchase history gets personal picks after one or two taps (the user cold-start problem).</p>
+  </details>
+</section>
+
+<section id="photo">
+  <h2>Shop by photo</h2>
+  <p class="sub">Upload a photo of an outfit or a piece you like, and we'll find the closest products in the shop.</p>
+  <label class="drop" id="drop"><input type="file" id="file" accept="image/*" hidden><div id="dropinner">Drop a photo here or click to upload</div></label>
+  <h3>Closest products</h3><div id="photores" class="grid"></div>
+  <details class="how"><summary>How this works</summary>
+    <p>CLIP turns the photo into a vector and the shop returns the products whose pictures are nearest to it. Only products still on sale are shown.</p>
+  </details>
+</section>
+
+<section id="search">
+  <h2>Describe it</h2>
+  <p class="sub">Say what you're after in your own words.</p>
+  <div class="row"><input type="text" id="q" placeholder="e.g. black wool coat, striped summer top"><button class="btn" id="qgo">Search</button></div>
+  <div class="row" style="margin-top:10px" id="sugg"></div>
+  <h3 id="qhead">Results</h3><div id="qres" class="grid"></div>
+  <details class="how"><summary>How this works</summary>
+    <p>CLIP matches your words against product photos and descriptions in one embedding space, so a product can match even when its name doesn't use your words. Only products still on sale are shown.</p>
+  </details>
+</section>
+
+<!-- ================= team view ================= -->
+<section id="gate">
+  <div class="panel gate">
+    <h2>Team tools</h2>
+    <p class="sub">Campaign targeting and the model report are for the shop's team. Enter the team key to continue.</p>
+    <div class="row"><input type="password" id="teamkey" placeholder="Team key" autocomplete="current-password"><button class="btn" id="keygo">Open</button></div>
+    <div class="err" id="keyerr"></div>
+  </div>
+</section>
+
+<section id="target">
+  <h2>Who should we send this to?</h2>
+  <p class="sub">Pick a product, even a new one with no sales yet, and get the customers most likely to buy it, their age mix and a CSV for the CRM. Customers who recently bought the product are left out.</p>
+  <div class="row" style="margin-bottom:12px"><input type="text" id="taid" placeholder="Article id, or describe the product (e.g. red dress)"><button class="btn" id="tgo">Build audience</button></div>
+  <div id="tres"></div>
+  <div id="tfindwrap" hidden><h3>Matching products: pick one</h3><div id="tfind" class="grid small"></div></div>
+  <h3 id="newhead">New arrivals</h3><div id="newgrid" class="grid small"></div>
+</section>
+
+<section id="report">
+  <h2>How well does it work?</h2>
+  <p class="sub">Offline evaluation on the final week of data (the H&amp;M competition protocol: models are trained on earlier weeks and scored on purchases they never saw), plus live click-through by ranker from the shop.</p>
+  <div id="rep"></div>
+</section>
+</main>
+<footer><span class="shoponly">Fitted is a demo shop built on the public H&amp;M dataset.</span><a class="shoponly" href="#team" id="teamlink">Team tools</a><span id="cfg"></span></footer>
+
+<div class="modal" id="modal"><div class="sheet"><button class="close" id="mclose" aria-label="Close">&times;</button><div id="mbody"></div></div></div>
+
+<script>
+const $ = s => document.querySelector(s);
+let CFG = {image_base: "/images", models: []}, CUR = null, CURREC = null, liked = [], TAB = {shop: "foryou", team: "target"}, VIEW = "shop";
+const store = {get: k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
+               set: (k, v) => { try { v === null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} }};
+let TEAMKEY = store.get("fitted_team_key") || "";
+
+class ApiError extends Error { constructor(msg, status) { super(msg); this.status = status; } }
+async function api(p, opt = {}) {
+  const r = await fetch(p, opt);
+  if (!r.ok) {
+    const d = (await r.json().catch(() => ({}))).detail;
+    throw new ApiError(typeof d === "string" ? d : "Please check what you typed.", r.status);
+  }
+  return r.headers.get("content-type")?.includes("json") ? r.json() : r.text();
+}
+const teamApi = (p, opt = {}) => api(p, {...opt, headers: {...(opt.headers || {}), ...(TEAMKEY ? {"X-Team-Key": TEAMKEY} : {})}});
+const post = (p, body) => api(p, {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify(body)});
+const logEvent = e => post("/api/events", e).catch(() => {});
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const imgUrl = it => `${CFG.image_base}/${it.image}`;
+const imgTag = it => it.has_image ? `<img loading="lazy" src="${imgUrl(it)}" alt="${esc(it.name)}" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'noimg',textContent:'no photo'}))">` : `<div class="noimg">no photo</div>`;
+
+function card(it, opts = {}) {
+  const d = document.createElement("div"); d.className = "card";
+  d.innerHTML = `<div class="img">${imgTag(it)}</div>
+    ${it.is_new ? `<span class="badge">NEW</span>` : ""}
+    ${opts.heart ? `<button class="heart ${liked.includes(it.article_id) ? "on" : ""}" title="Like" aria-label="Like">&#9829;</button>` : ""}
+    <div class="meta"><div class="name">${esc(it.name)}</div><div class="det">${esc(it.colour)} · ${esc(it.type)}</div>
+    ${opts.team ? `<div class="det mono">${it.article_id} · ${it.sales_4w} sold in 4 wk</div>` : ""}
+    ${it.reason && !opts.team ? `<span class="reason">${esc(it.reason)}</span>` : ""}</div>`;
+  if (opts.heart) d.querySelector(".heart").onclick = e => { e.stopPropagation(); toggleLike(it.article_id); };
+  d.onclick = () => opts.onclick ? opts.onclick(it) : openItem(it, opts);
+  return d;
+}
+function fill(el, items, opts = {}, emptyMsg = "Nothing here yet.") {
+  el.innerHTML = "";
+  if (!items.length) { el.innerHTML = `<div class="empty">${esc(emptyMsg)}</div>`; return; }
+  items.forEach(it => el.appendChild(card(it, opts)));
+}
+const showErr = (el, e) => { el.innerHTML = `<div class="empty">${esc(e.message)}</div>`; };
+
+// ---------------- views and tabs (#shop is the default, #team opens the team tools)
+function showTab(view, tab) {
+  TAB[view] = tab;
+  document.querySelectorAll(`#nav-${view} button`).forEach(x => x.classList.toggle("on", x.dataset.tab === tab));
+  const locked = view === "team" && CFG.team_locked && !TEAMKEY;
+  document.querySelectorAll("section").forEach(s => s.classList.toggle("on", locked ? s.id === "gate" : s.id === tab));
+  if (!locked) ({newshopper: loadBrowse, target: loadNew, report: loadReport})[tab]?.();
+}
+function applyView() {
+  VIEW = location.hash === "#team" ? "team" : "shop";
+  document.body.classList.toggle("team", VIEW === "team");
+  $("#nav-shop").hidden = VIEW !== "shop"; $("#nav-team").hidden = VIEW !== "team"; $("#backtoshop").hidden = VIEW !== "team";
+  $("#tagline").textContent = VIEW === "team" ? "Merchandising and marketing" : "Clothes picked for you";
+  $("#cfg").hidden = VIEW !== "team";
+  $("#modal").classList.remove("on");
+  showTab(VIEW, TAB[VIEW]);
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => showTab(b.closest("nav").id.slice(4), b.dataset.tab));
+window.addEventListener("hashchange", applyView);
+
+// team key gate (only when the server has TEAM_KEY set)
+function lockTeam(msg) { TEAMKEY = ""; store.set("fitted_team_key", null); $("#keyerr").textContent = msg || ""; if (VIEW === "team") showTab("team", TAB.team); }
+async function unlock() {
+  const k = $("#teamkey").value.trim(); if (!k) return;
+  TEAMKEY = k;
+  try { await teamApi("/api/metrics/online"); store.set("fitted_team_key", k); $("#teamkey").value = ""; $("#keyerr").textContent = ""; showTab("team", TAB.team); }
+  catch (e) { TEAMKEY = ""; $("#keyerr").textContent = e.status === 401 ? "That key didn't work." : e.message; }
+}
+$("#keygo").onclick = unlock; $("#teamkey").onkeydown = e => e.key === "Enter" && unlock();
+const teamFail = (el, e) => e.status === 401 ? lockTeam("Please enter the team key again.") : showErr(el, e);
+
+// ---------------- for you
+async function loadCustomers() {
+  const el = $("#custlist");
+  try {
+    const list = await api("/api/customers/sample?n=8"); el.innerHTML = "";
+    list.forEach(c => { const b = document.createElement("button"); b.className = "cust"; b.dataset.id = c.customer_id;
+      b.innerHTML = `<b>${esc(c.customer_id.slice(0, 12))}…</b><span>age ${c.age} · ${c.n_purchases} purchases</span>`;
+      b.onclick = () => showCustomer(c.customer_id);
+      el.appendChild(b); });
+    if (list.length && !CUR) el.firstChild.click();
+    if (!list.length) el.innerHTML = `<p class="hint">No customers to show.</p>`;
+  } catch (e) { el.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+async function showCustomer(id) {
+  CUR = id; $("#recs").classList.add("loading");
+  document.querySelectorAll(".cust").forEach(x => x.classList.toggle("on", x.dataset.id === id));
+  try {
+    const [c, r] = await Promise.all([api(`/api/customers/${encodeURIComponent(id)}`), api(`/api/recommend/${encodeURIComponent(id)}?model=${encodeURIComponent($("#model").value)}`)]);
+    if (CUR !== id) return;                      // a newer choice arrived while this one was loading
+    CURREC = r;
+    $("#custhead").innerHTML = `Signed in as customer <span class="mono">${esc(id.slice(0, 16))}…</span> · age ${c.age} · ${c.n_purchases} purchases`;
+    $("#recshead").textContent = r.fallback ? "Bestsellers right now" : "Picked for you";
+    fill($("#hist"), c.history, {}, "No recent purchases.");
+    fill($("#recs"), r.items, {onclick: it => {
+      if (CURREC.ab_assigned) logEvent({customer_id: CUR, article_id: it.article_id, event: "click", model: CURREC.model, surface: "for_you"});
+      openItem(it);
+    }});
+    $("#abnote").textContent = r.fallback ? "No stored picks for this customer, so bestsellers are shown and nothing is counted."
+      : r.ab_assigned ? `This customer is in the ${r.model} group.` : `Previewing ${r.model}: not counted.`;
+  } catch (e) {
+    if (CUR !== id) return;
+    $("#custhead").textContent = e.status === 404 ? "We couldn't find that customer." : e.message;
+    $("#recs").innerHTML = ""; $("#hist").innerHTML = "";
+  } finally { $("#recs").classList.remove("loading"); }
+}
+$("#shuffle").onclick = loadCustomers;
+$("#cidgo").onclick = () => $("#cid").value.trim() && showCustomer($("#cid").value.trim());
+$("#cid").onkeydown = e => e.key === "Enter" && $("#cidgo").click();
+$("#model").onchange = () => CUR && showCustomer(CUR);
+
+// ---------------- new shopper
+let BROWSE = [];
+async function loadBrowse() {
+  try { if (!BROWSE.length) BROWSE = await api("/api/items/browse?k=60"); fill($("#nsbrowse"), BROWSE, {heart: true, like: true}); }
+  catch (e) { showErr($("#nsbrowse"), e); }
+}
+function likedText() { $("#likedcount").textContent = liked.length ? `${liked.length} liked` : "Nothing liked yet"; }
+async function toggleLike(id) {
+  const on = !liked.includes(id);
+  liked = on ? [...liked, id] : liked.filter(x => x !== id);
+  if (on) logEvent({article_id: id, event: "like", surface: "new_shopper"});
+  likedText();
+  fill($("#nsbrowse"), BROWSE, {heart: true, like: true});
+  await refreshPicks();
+}
+async function refreshPicks() {
+  if (!liked.length) { $("#nsrecs").innerHTML = `<div class="empty">Heart a few products below to start.</div>`; return; }
+  try { const r = await post("/api/recommend/new-shopper", {liked, k: 18}); fill($("#nsrecs"), r.items, {heart: true, like: true}, "No more picks right now."); }
+  catch (e) { showErr($("#nsrecs"), e); }
+}
+$("#resetlikes").onclick = () => { liked = []; likedText(); refreshPicks(); loadBrowse(); };
+
+// ---------------- photo
+const drop = $("#drop");
+["dragover", "dragenter"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add("hover"); }));
+["dragleave", "drop"].forEach(e => drop.addEventListener(e, () => drop.classList.remove("hover")));
+drop.addEventListener("drop", ev => { ev.preventDefault(); if (ev.dataTransfer.files[0]) photoSearch(ev.dataTransfer.files[0]); });
+$("#file").onchange = e => { if (e.target.files[0]) photoSearch(e.target.files[0]); e.target.value = ""; };
+async function photoSearch(f) {
+  $("#dropinner").innerHTML = `<img src="${URL.createObjectURL(f)}" alt="your photo"><div>Searching…</div>`;
+  const fd = new FormData(); fd.append("file", f);
+  try { fill($("#photores"), await api("/api/search/image?k=24", {method: "POST", body: fd}), {}, "No close matches."); }
+  catch (e) { $("#photores").innerHTML = `<div class="empty">${e.status === 400 ? "That file isn't a photo we can read. Try a JPG or PNG." : esc(e.message)}</div>`; }
+  $("#dropinner").lastChild.textContent = "Drop another photo or click to upload";
+}
+
+// ---------------- search
+["black wool coat", "striped summer top", "light blue denim jeans", "red dress", "oversized hoodie", "beige trousers"].forEach(s => {
+  const b = document.createElement("button"); b.className = "chip"; b.textContent = s; b.onclick = () => { $("#q").value = s; doSearch(); }; $("#sugg").appendChild(b); });
+async function doSearch() {
+  const q = $("#q").value.trim();
+  if (q.length < 2) { $("#qres").innerHTML = `<div class="empty">Type at least two letters.</div>`; return; }
+  $("#qhead").textContent = `Results for "${q}"`;
+  try { fill($("#qres"), await api(`/api/search?q=${encodeURIComponent(q.slice(0, 200))}&k=24`), {}, "No products match. Try other words."); }
+  catch (e) { showErr($("#qres"), e); }
+}
+$("#qgo").onclick = doSearch; $("#q").onkeydown = e => e.key === "Enter" && doSearch();
+
+// ---------------- team: targeting
+async function loadNew() {
+  if ($("#newgrid").childElementCount) return;
+  try {
+    let items = await api("/api/items/new?k=48");
+    if (!items.length) { items = await api("/api/items/browse?k=48"); $("#newhead").textContent = "Popular products (no new arrivals this week)"; }
+    fill($("#newgrid"), items, {team: true, onclick: it => target(it.article_id)});
+  } catch (e) { showErr($("#newgrid"), e); }
+}
+async function findOrTarget() {
+  const v = $("#taid").value.trim(); if (!v) return;
+  if (/^\d+$/.test(v)) { $("#tfindwrap").hidden = true; return target(v); }
+  if (v.length < 2) return;
+  $("#tfindwrap").hidden = false;
+  try { fill($("#tfind"), await api(`/api/search?q=${encodeURIComponent(v.slice(0, 200))}&k=24`), {team: true, onclick: it => { $("#tfindwrap").hidden = true; target(it.article_id); }}, "No products match."); }
+  catch (e) { showErr($("#tfind"), e); }
+}
+async function target(aid) {
+  $("#taid").value = aid; $("#tres").innerHTML = `<div class="empty">Scoring customers…</div>`;
+  window.scrollTo({top: 0, behavior: "smooth"});
+  try {
+    const t = await teamApi(`/api/targeting/${encodeURIComponent(aid)}?k=500`);
+    const maxShare = Math.max(...t.age_mix.map(a => Math.max(a.share, a.base)), .01);
+    $("#tres").innerHTML = `<div class="panel"><div class="detail" style="grid-template-columns:140px 1fr">
+      <div>${t.article.has_image ? `<img src="${imgUrl(t.article)}" alt="${esc(t.article.name)}">` : ""}</div>
+      <div><b>${esc(t.article.name)}</b> <span class="muted">${esc(t.article.colour)} · ${esc(t.article.type)} · ${esc(t.article.department)}</span>
+      <div class="muted mono">article ${t.article.article_id}${t.article.is_new ? " · new arrival" : ""}</div>
+      <div class="kpis" style="margin-top:12px"><div class="kpi"><b>${t.customers.length}</b><span>customers in audience (top 500)</span></div>
+      <div class="kpi"><b>${(t.club_active_share * 100).toFixed(0)}%</b><span>active club members</span></div>
+      <div class="kpi"><b>${t.mean_score.toFixed(3)}</b><span>mean affinity score</span></div>
+      <div class="kpi"><b>${t.article.sales_4w}</b><span>sales in last 4 weeks</span></div></div>
+      <button class="btn" id="csvgo">Download top 1,000 as CSV</button><span class="muted" id="csvnote" style="margin-left:10px"></span></div></div>
+      ${t.customers.length ? `<h3>Age mix: audience (bar) vs all customers (line)</h3>
+      <table>${t.age_mix.map(a => `<tr><td style="width:70px">${a.bucket}</td><td><div class="bar" style="width:${a.share / maxShare * 100}%"></div><div class="barbase" style="width:${a.base / maxShare * 100}%"></div></td><td class="num" style="width:150px">${(a.share * 100).toFixed(1)}% vs ${(a.base * 100).toFixed(1)}%</td></tr>`).join("")}</table>
+      <h3>Top customers</h3><div class="tablewrap"><table><tr><th>customer</th><th class="num">age</th><th>club</th><th class="num">purchases</th><th class="num">score</th></tr>
+      ${t.customers.slice(0, 15).map(c => `<tr><td class="mono">${esc(c.customer_id.slice(0, 24))}…</td><td class="num">${c.age}</td><td>${esc(c.club_member_status)}</td><td class="num">${c.n_purchases}</td><td class="num">${c.score.toFixed(4)}</td></tr>`).join("")}</table></div>`
+      : `<p class="muted">No customers left to target: everyone likely to buy it already has.</p>`}`;
+    $("#csvgo").onclick = () => downloadCsv(t.article.article_id);
+  } catch (e) { teamFail($("#tres"), e.status === 404 ? new ApiError(`No product with article id ${aid}.`, 404) : e); }
+}
+async function downloadCsv(aid) {
+  $("#csvnote").textContent = "Preparing…";
+  try {
+    const text = await teamApi(`/api/targeting/${aid}/audience.csv?k=1000`);
+    const a = Object.assign(document.createElement("a"), {href: URL.createObjectURL(new Blob([text], {type: "text/csv"})), download: `audience_${aid}.csv`});
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    $("#csvnote").textContent = `Saved audience_${aid}.csv`;
+  } catch (e) { if (e.status === 401) lockTeam("Please enter the team key again."); else $("#csvnote").textContent = e.message; }
+}
+$("#tgo").onclick = findOrTarget; $("#taid").onkeydown = e => e.key === "Enter" && findOrTarget();
+
+// ---------------- team: report
+const pct = x => (x * 100).toFixed(2) + "%";
+function table(rows, cols, bestCol) {
+  const best = bestCol ? Math.max(...rows.map(r => r[1][bestCol] ?? -1)) : null;
+  return `<div class="tablewrap"><table><tr><th>model</th>${cols.map(c => `<th class="num">${c}</th>`).join("")}</tr>${rows.map(([n, m]) => `<tr class="${bestCol && m[bestCol] === best ? "best" : ""}"><td>${esc(n)}</td>${cols.map(c => `<td class="num">${m[c] !== undefined ? (c.startsWith("map") || c.startsWith("ndcg") ? m[c].toFixed(4) : pct(m[c])) : ""}</td>`).join("")}</tr>`).join("")}</table></div>`;
+}
+async function loadReport() {
+  $("#rep").innerHTML = `<div class="empty">Loading…</div>`;
+  try {
+    const [m, o] = await Promise.all([teamApi("/api/metrics"), teamApi("/api/metrics/online")]);
+    const c = m.config, cs = m.cold_start || {};
+    const imp = Object.entries(m.lightgbm_feature_importance || {}); const maxImp = Math.max(...imp.map(x => x[1]), 1);
+    $("#rep").innerHTML = `<div class="kpis">
+      <div class="kpi"><b>${c.n_customers.toLocaleString()}</b><span>customers</span></div><div class="kpi"><b>${c.n_articles.toLocaleString()}</b><span>articles</span></div>
+      <div class="kpi"><b>${c.n_transactions.toLocaleString()}</b><span>transactions (${c.weeks_history} weeks)</span></div><div class="kpi"><b>${(m.n_eval_customers || 0).toLocaleString()}</b><span>customers scored in test week</span></div>
+      <div class="kpi"><b>${c.encoder === "clip" ? esc(c.clip_model) : "dev"}</b><span>image/text encoder</span></div></div>
+      <h3>Stage 2: rankers (final recommendations)</h3>${table(Object.entries(m.rankers), ["map@12", "recall@12", "ndcg@12"], "map@12")}
+      <h3>Stage 1: retrievers on their own</h3>${table(Object.entries(m.retrievers), ["map@12", "recall@12", "ndcg@12", "recall@100"], "recall@100")}
+      <p class="muted">Candidates merged per customer: ${m.test_candidates.candidates_per_user}, covering ${pct(m.test_candidates.candidate_recall)} of next-week purchases (the ceiling for the ranker).</p>
+      <h3>Cold start: ranking brand-new articles (${esc(cs.metric || "")})</h3>
+      ${cs.note ? `<p class="muted">${esc(cs.note)}</p>` : `<table><tr><th>method</th><th class="num">recall@10</th></tr>${Object.entries(cs).filter(([k, v]) => typeof v === "number" && !k.startsWith("n_")).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num">${pct(v)}</td></tr>`).join("")}</table><p class="muted">${cs.n_new_articles} new articles, ${cs.n_customers} customers who bought one. none = attributes only, text = + CLIP text, both = + CLIP image.</p>`}
+      <h3>What the LightGBM ranker relies on (gain)</h3><table>${imp.map(([k, v]) => `<tr><td style="width:200px" class="mono">${esc(k)}</td><td><div class="bar" style="width:${v / maxImp * 100}%"></div></td></tr>`).join("")}</table>
+      <h3>Online A/B test (clicks / impressions on For you)</h3>
+      ${o.ab_test.length ? `<table><tr><th>ranker</th><th class="num">impressions</th><th class="num">clicks</th><th class="num">CTR</th></tr>${o.ab_test.map(r => `<tr><td>${esc(r.model)}</td><td class="num">${r.impressions}</td><td class="num">${r.clicks}</td><td class="num">${pct(r.ctr)}</td></tr>`).join("")}</table>` : `<p class="muted">No traffic yet.</p>`}
+      <p class="muted">Only picks shown by the A/B assignment are counted. Previews of a named ranker and the daily health check are left out.</p>
+      <p class="muted">Trained ${esc(CFG.trained || "")} on data up to ${esc(CFG.data_max_date || "")}.</p>`;
+  } catch (e) { teamFail($("#rep"), e); }
+}
+
+// ---------------- product details (shopper view only)
+async function openItem(it, opts = {}) {
+  $("#mbody").innerHTML = `<div class="detail"><div>${it.has_image ? `<img src="${imgUrl(it)}" alt="${esc(it.name)}">` : `<div class="noimg">no photo</div>`}</div><div>
+    <h2>${esc(it.name)}</h2><div class="muted">${esc(it.colour)} · ${esc(it.type)} · ${esc(it.department)} · ${esc(it.section)}</div>
+    <p>${esc(it.description)}</p>${it.is_new ? `<span class="pill">New arrival</span>` : ""}
+    ${opts.like ? `<div class="row" style="margin-top:12px"><button class="btn like" id="mlike"></button></div>` : ""}</div></div>
+    <h3>You may also like</h3><div id="msim" class="grid small"><div class="empty">Loading…</div></div>`;
+  $("#modal").classList.add("on"); $("#modal").scrollTop = 0;
+  const lb = $("#mlike");
+  if (lb) {
+    const paint = () => { const on = liked.includes(it.article_id); lb.classList.toggle("on", on); lb.innerHTML = on ? "&#9829; Liked" : "&#9825; Like"; };
+    paint(); lb.onclick = async () => { await toggleLike(it.article_id); paint(); };
+  }
+  try { fill($("#msim"), await api(`/api/items/${it.article_id}/similar?k=12`), {like: opts.like}, "Nothing similar on sale right now."); }
+  catch (e) { showErr($("#msim"), e); }
+}
+const closeModal = () => $("#modal").classList.remove("on");
+$("#mclose").onclick = closeModal;
+$("#modal").onclick = e => { if (e.target.id === "modal") closeModal(); };
+document.addEventListener("keydown", e => e.key === "Escape" && closeModal());
+
+(async () => {
+  try { CFG = await api("/api/config"); } catch (e) { $("#custhead").textContent = "The shop couldn't load. Is the server running?"; return; }
+  CFG.models.forEach(m => $("#model").insertAdjacentHTML("beforeend", `<option value="${esc(m)}">${esc(m)}</option>`));
+  $("#cfg").textContent = `${CFG.n_items.toLocaleString()} articles · ${CFG.n_customers.toLocaleString()} customers · ${CFG.encoder === "clip" ? "CLIP" : "dev encoder"} · data to ${CFG.data_max_date}`;
+  applyView();
+  loadCustomers();
+})();
+</script>
+</body>
+</html>

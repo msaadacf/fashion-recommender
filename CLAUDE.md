@@ -1,0 +1,26 @@
+# Fitted: notes for Claude Code
+
+Multimodal fashion recommender on the H&M Kaggle dataset: ALS, LightGCN, a two-tower network with CLIP
+features, LightGBM and DeepFM rankers, served by FastAPI. The full walkthrough is docs/GUIDE.md.
+
+## The owner's machine
+- Windows 11/10 laptop (Dell Latitude 9420, Intel CPU, no NVIDIA GPU), PowerShell.
+- Project folder: `C:\Users\FG TECH\Desktop\fashion-recommender` (the path has a space: always quote it).
+- Python 3.12 (or 3.13, which setup uses if 3.12 is missing; both tested) in `.venv`, created by `.\fr setup`. Never install packages globally.
+
+## Commands (run from the project folder in PowerShell)
+- `.\fr setup` creates .venv and installs requirements-dev.txt plus the package in editable mode.
+- `.\fr sample`, `.\fr train`, `.\fr serve` (http://localhost:8080), `.\fr test`.
+- `.\fr python <args>` runs any Python command inside .venv (for example scripts\load_postgres.py).
+- The Makefile is the macOS/Linux equivalent; it does not work on Windows.
+
+## Where things run
+- Laptop: the synthetic sample only (configs/sample.yaml). Real training needs a GPU and runs on Kaggle
+  (kaggle/fashionrec_train.ipynb, built from kaggle/build_notebook.py; configs/full.yaml).
+- Cloud: Cloud Run (API image from Dockerfile, no PyTorch), Neon Postgres + pgvector, Cloudflare R2.
+  GitHub Actions in .github/workflows do CI, deploy, monthly retrain and daily monitoring.
+
+## Rules
+- Secrets (DATABASE_URL, R2 keys, the Google key file) never go in the repository or in chat.
+  Locally they live only in the PowerShell window (`$env:NAME = "..."`) or in `.env`, which is git-ignored.
+- Keep requirements pinned; run `.\fr test` after any change. Text files are read and written as UTF-8.

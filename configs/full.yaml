@@ -1,0 +1,35 @@
+# Real H&M data on a Kaggle GPU notebook (P100 / T4, 30 GB RAM).
+data:
+  raw_dir: /kaggle/input/h-and-m-personalized-fashion-recommendations
+  work_dir: /tmp/work            # scratch disk, not saved as notebook output
+  weeks_history: 12
+  max_customers: 200000
+  eval_users: 50000
+encoder:
+  kind: clip
+  clip_model: ViT-B-32                 # alternative to try: hf-hub:Marqo/marqo-fashionCLIP
+  clip_pretrained: laion2b_s34b_b79k   #   (with clip_pretrained: null); export_clip verifies it end to end
+  batch_size: 512
+  image_size_stored: 256
+als:
+  factors: 128
+  iterations: 15
+lightgcn:
+  dim: 64
+  layers: 3
+  epochs: 20
+  batch_size: 16384
+two_tower:
+  dim: 64
+  hidden: 256
+  epochs: 6
+  batch_size: 2048
+  target_weeks: 4
+ranker:
+  k_per_source: 40
+  train_users: 60000
+  lgbm_estimators: 400
+  deepfm_epochs: 4
+artifacts_dir: /kaggle/working/artifacts
+device: auto
+serve_customers: 200000

@@ -1,0 +1,8 @@
+# Keep Linux line endings in the repository so Docker, GitHub Actions and Kaggle get the same files
+# that run on Windows. Windows-only scripts keep CRLF.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.png binary
+*.gz binary
+*.onnx binary
