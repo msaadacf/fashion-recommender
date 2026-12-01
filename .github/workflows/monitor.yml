@@ -15,7 +15,7 @@ jobs:
           URL: ${{ vars.APP_URL }}
           TEAM_KEY: ${{ secrets.TEAM_KEY }}
         run: |
-          set -e
+          set -eo pipefail     # any failed call fails the check, including the last one piped into tee
           t() { curl -fsS -o /dev/null -w "%{time_total}" "$1"; }
           echo "cold start + health: $(t "$URL/health")s"
           C=$(curl -fsS "$URL/api/customers/sample?n=1" | python3 -c "import json,sys; print(json.load(sys.stdin)[0]['customer_id'])")

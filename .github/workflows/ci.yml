@@ -16,8 +16,11 @@ jobs:
           cache: pip
       - name: Install (CPU PyTorch)
         run: |
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          # torch and torchvision both from the CPU index, pinned as in requirements-train.txt.
+          # Mixing a CPU torch with PyPI's torchvision breaks with "operator torchvision::nms does not exist".
+          pip install torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu
           pip install -r requirements-dev.txt
+          python -c "import torch, torchvision; from torchvision.ops import nms; print('torch', torch.__version__, 'torchvision', torchvision.__version__)"
       - name: Lint
         run: ruff check src tests scripts --select E9,F63,F7,F82,F401
       - name: Tests (train, evaluate, export, serve on synthetic data)

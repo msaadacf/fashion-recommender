@@ -1,6 +1,6 @@
 # Fitted: Windows guide
 
-As of 30 Nov 2026.
+As of 1 Dec 2026.
 
 Every step from the zip file to a live app, written for your Dell Latitude 9420 on Windows with the project in `C:\Users\FG TECH\Desktop\fashion-recommender`. Each command says where to type it.
 
@@ -277,7 +277,7 @@ The API's own test page is at http://localhost:8080/docs, where you can call eac
 .\fr test
 ```
 
-About a minute. It should end with `5 passed`. These are the same tests GitHub runs on every push.
+About a minute. It should end with `10 passed`. These are the same tests GitHub runs on every push.
 
 To start the sample again from scratch later: `.\fr clean`, then 2.1 to 2.3.
 
@@ -299,15 +299,17 @@ About 15 minutes. Kaggle downloads your code from GitHub during training, so the
 
 **Where: Notepad** (`kaggle\build_notebook.py`)
 
+The zip already points the notebook at `https://github.com/msaadacf/fashion-recommender.git`. If that's your repository, there's nothing to do here: go on to 3.3. Only if your repository has a different name or owner:
+
 1. In File Explorer, open the project folder, then the `kaggle` folder.
 2. Right-click `build_notebook.py` > **Open with** > **Notepad**.
-3. Press Ctrl+F and search for `YOUR_GITHUB_USERNAME`. You'll find this line:
+3. Press Ctrl+F and search for `REPO_URL`. You'll find this line:
 
 ```python
-REPO_URL = "https://github.com/YOUR_GITHUB_USERNAME/fashion-recommender.git"
+REPO_URL = "https://github.com/msaadacf/fashion-recommender.git"
 ```
 
-4. Replace `YOUR_GITHUB_USERNAME` with your GitHub username, keeping the quotes. Save with Ctrl+S and close Notepad.
+4. Change the address inside the quotes to your repository's address. Save with Ctrl+S and close Notepad.
 5. Rebuild the notebook file from it:
 
 **Where: PowerShell, project folder**
@@ -907,6 +909,7 @@ Find the message you see in the left column. If it isn't here, open Claude Code 
 | `retrain`: `kaggle kernels push` 401 or 403 | Check the `KAGGLE_USERNAME` and `KAGGLE_API_TOKEN` (or `KAGGLE_KEY`) secrets (9.1) |
 | Deploy stops with Secret ... TEAM\_KEY ... not found | Create the TEAM\_KEY secret in Google Secret Manager (8.5, step 4), then run the deploy workflow again. |
 | Team tools says That key didn't work | Type the key exactly as saved in the TEAM\_KEY secret. If you changed the secret, run the deploy workflow again so the app picks up the new value. |
+| GitHub ci fails with No module named 'fashionrec.data' or operator torchvision::nms does not exist | Both were bugs in zips before 1 Dec 2026. Unzip the newest zip over your folder (1.5), run .\\fr setup and .\\fr test, then send it with 3.5. The ci run turns green. |
 
 ## Part 14: Talking about it in interviews
 

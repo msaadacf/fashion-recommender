@@ -1,5 +1,6 @@
-data/
-artifacts/
+# Leading slash: only the top-level folders. Without it, git would also skip src/fashionrec/data.
+/data/
+/artifacts/
 __pycache__/
 *.pyc
 .venv/

@@ -21,18 +21,18 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - run: pip install kaggle boto3 "psycopg[binary]" pandas pyarrow numpy
+      - run: pip install kaggle==2.2.5 boto3==1.44.10 "psycopg[binary]==3.3.9" pandas==3.1.1 pyarrow==26.0.1 numpy==2.5.5
 
       - name: Start the Kaggle GPU run
         run: |
           sed -i "s/KAGGLE_USERNAME/$KAGGLE_USERNAME/" kaggle/kernel-metadata.json
-          sed -i "s#https://github.com/YOUR_GITHUB_USERNAME/fashion-recommender.git#https://github.com/${GITHUB_REPOSITORY}.git#" kaggle/build_notebook.py
+          sed -i "s#^REPO_URL = .*#REPO_URL = \"https://github.com/${GITHUB_REPOSITORY}.git\"#" kaggle/build_notebook.py
           python kaggle/build_notebook.py
           kaggle kernels push -p kaggle
 
       - name: Wait for it to finish
         run: |
-          for i in $(seq 1 64); do
+          for _ in $(seq 1 64); do
             sleep 300
             s=$(kaggle kernels status "$KAGGLE_USERNAME/fashionrec-train" || true)
             echo "$(date -u +%H:%M) $s"

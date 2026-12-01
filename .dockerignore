@@ -1,5 +1,5 @@
-data/
-artifacts/
+/data/
+/artifacts/
 .git/
 **/__pycache__/
 *.zip

@@ -24,3 +24,6 @@ features, LightGBM and DeepFM rankers, served by FastAPI. The full walkthrough i
 - Secrets (DATABASE_URL, R2 keys, the Google key file) never go in the repository or in chat.
   Locally they live only in the PowerShell window (`$env:NAME = "..."`) or in `.env`, which is git-ignored.
 - Keep requirements pinned; run `.\fr test` after any change. Text files are read and written as UTF-8.
+- torch and torchvision must come from the same build (both from PyPI, or both from the PyTorch CPU index as in
+  ci.yml); a mixed pair fails with "operator torchvision::nms does not exist".
+- .gitignore anchors `/data/` and `/artifacts/` to the top folder; an unanchored `data/` would drop src/fashionrec/data.

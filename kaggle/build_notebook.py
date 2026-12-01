@@ -26,9 +26,14 @@ IMAGES_BUCKET = "fashion-images"
 import datetime
 VERSION = "v" + datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d-%H%M")"""),
     ("code", """import os, subprocess, sys
+from importlib.metadata import version
 subprocess.run(["rm", "-rf", "/tmp/code"])
 subprocess.run(["git", "clone", "--depth", "1", "-b", BRANCH, REPO_URL, "/tmp/code"], check=True)
-subprocess.run([sys.executable, "-m", "pip", "install", "-q", "open_clip_torch>=2.24", "implicit>=0.7.2",
+# Keep Kaggle's own GPU build of torch and torchvision: pip may add packages but never swap these two,
+# because a torch and torchvision from different builds fail with "operator torchvision::nms does not exist".
+with open("/tmp/keep.txt", "w") as f:
+    f.write(f"torch=={version('torch')}\\ntorchvision=={version('torchvision')}\\n")
+subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-c", "/tmp/keep.txt", "open_clip_torch>=2.24", "implicit>=0.7.2",
                 "lightgbm>=4.3", "scikit-learn", "onnx>=1.16", "onnxscript", "onnxruntime", "regex", "psycopg[binary]", "boto3"], check=True)
 os.chdir("/tmp/code")
 sys.path.insert(0, "/tmp/code/src")

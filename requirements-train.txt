@@ -3,6 +3,7 @@
 # On Windows, plain `pip install` of torch gives the CPU build, which is what a laptop without an NVIDIA GPU needs.
 -r requirements-serve.txt
 torch==2.15.0
+torchvision==0.29.2    # released with torch 2.15.0; must come from the same build as torch
 open_clip_torch==4.2.2
 implicit==0.7.3
 lightgbm==4.7.0
