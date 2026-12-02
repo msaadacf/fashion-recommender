@@ -8,10 +8,13 @@ ARTIFACTS_URI=s3://bucket/LATEST               read the version written by `uplo
 """
 from __future__ import annotations
 
+import ctypes
+import gc
 import os
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 
 from ..dsn import clean_endpoint
@@ -20,6 +23,9 @@ SERVING_FILES = ["manifest.json", "metrics.json", "items.parquet", "img_emb.npy"
                  "popular.npy", "user_tower.onnx", "clip_visual.onnx", "clip_text.onnx",
                  "bpe_simple_vocab_16e6.txt.gz"]
 LOCAL_ONLY = ["customers.parquet", "history.parquet", "recs.parquet", "user_tt.npy"]   # in Postgres in prod
+# Fetched one at a time, just before loading, and deleted right after (see large_file).
+LARGE = ["clip_visual.onnx", "clip_text.onnx", "img_emb.npy", "txt_emb.npy", "item_tt.npy"]
+_REMOTE: dict[str, tuple] = {}     # local folder -> (s3 client, bucket, prefix) for folders that mirror R2
 
 
 def r2_client():
@@ -32,6 +38,7 @@ def r2_client():
 
 
 def resolve_artifacts() -> Path:
+    """Local folder with the model. From R2 only the small files are downloaded here; large_file fetches the rest."""
     uri = os.environ.get("ARTIFACTS_URI", "artifacts/sample")
     if not uri.startswith("s3://"):
         return Path(uri)
@@ -44,19 +51,63 @@ def resolve_artifacts() -> Path:
         print(f"LATEST points to {prefix}")
         dest = dest / prefix
         dest.mkdir(parents=True, exist_ok=True)
+    prefix = prefix.strip("/")
     files = SERVING_FILES + ([] if os.environ.get("DATABASE_URL", "").strip() else LOCAL_ONLY)
     t = time.time()
 
     def get(name):
-        target = dest / name
-        if target.exists():
-            return
         try:
-            s3.download_file(bucket, f"{prefix.rstrip('/')}/{name}".lstrip("/"), str(target))
+            s3.download_file(bucket, f"{prefix}/{name}".lstrip("/"), str(dest / name))
         except Exception as e:   # optional files (e.g. CLIP for dev artifacts) may be missing
             print(f"artifact {name} not downloaded: {e}")
 
     with ThreadPoolExecutor(6) as pool:
-        list(pool.map(get, files))
-    print(f"artifacts ready in {time.time() - t:.1f}s")
+        list(pool.map(get, [f for f in files if f not in LARGE]))
+    _REMOTE[str(dest)] = (s3, bucket, prefix)
+    print(f"small artifacts ready in {time.time() - t:.1f}s")
     return dest
+
+
+@contextmanager
+def large_file(folder: Path, name: str):
+    """Yield the path of one large model file, ready to load.
+
+    For a model from R2 the file is downloaded just before and deleted right after loading. Cloud Run's disk is
+    memory, so a file kept next to its loaded copy counts twice: with the full H&M model that came to 2.4 GB and the
+    app could not start in 2 GB. Local folders (the laptop, tests) are only read, never changed.
+    """
+    path = Path(folder) / name
+    remote = _REMOTE.get(str(Path(folder)))
+    if remote:
+        s3, bucket, prefix = remote
+        t = time.time()
+        try:
+            s3.download_file(bucket, f"{prefix}/{name}".lstrip("/"), str(path))
+            print(f"{name}: {path.stat().st_size / 1e6:.0f} MB in {time.time() - t:.1f}s")
+        except Exception as e:
+            print(f"artifact {name} not downloaded: {e}")
+    if not path.exists():
+        raise FileNotFoundError(f"model file missing: {path}")
+    try:
+        yield path
+    finally:
+        if remote:
+            path.unlink(missing_ok=True)
+        release_memory()
+
+
+def release_memory() -> None:
+    """Hand memory freed after loading back to the system (glibc keeps it otherwise; about 180 MB per CLIP model)."""
+    gc.collect()
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):   # not Linux/glibc: nothing to do
+        pass
+
+
+def peak_memory_mb() -> float | None:
+    try:
+        import resource
+    except ImportError:                 # Windows
+        return None
+    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024

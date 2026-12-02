@@ -20,11 +20,19 @@ import numpy as np
 import pandas as pd
 
 from ..dsn import database_url
+from .artifacts import large_file
 from .reasons import REASON_LABELS
 
 
 def _l2(x):
     return x / np.maximum(np.linalg.norm(x, axis=-1, keepdims=True), 1e-8)
+
+
+def _unit_rows(x: np.ndarray) -> np.ndarray:
+    """float32 copy with unit-length rows, normalised in place: no extra full-size temporary (105k x 512 = 215 MB)."""
+    x = x.astype(np.float32, copy=False)
+    x /= np.maximum(np.sqrt(np.einsum("ij,ij->i", x, x)), 1e-8)[:, None]
+    return x
 
 
 def ab_variant(customer_id: str, models: list[str]) -> str:
@@ -41,9 +49,12 @@ class LocalStore:
         self.metrics = json.loads((a / "metrics.json").read_text(encoding="utf-8"))
         self.items = pd.read_parquet(a / "items.parquet").set_index("aidx", drop=False)
         self.aidx_of = pd.Series(self.items["aidx"].to_numpy(), index=self.items["article_id"].to_numpy())
-        self.img = _l2(np.load(a / "img_emb.npy").astype(np.float32))
-        self.txt = _l2(np.load(a / "txt_emb.npy").astype(np.float32))
-        self.item_tt = np.load(a / "item_tt.npy").astype(np.float32)
+        with large_file(a, "img_emb.npy") as p:
+            self.img = _unit_rows(np.load(p))
+        with large_file(a, "txt_emb.npy") as p:
+            self.txt = _unit_rows(np.load(p))
+        with large_file(a, "item_tt.npy") as p:
+            self.item_tt = np.load(p).astype(np.float32, copy=False)
         self.popular = np.load(a / "popular.npy")
         self.on_sale = np.flatnonzero(self.items["on_sale"].to_numpy())
         self.product_code = self.items["article_id"].to_numpy() // 1000

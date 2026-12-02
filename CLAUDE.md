@@ -33,3 +33,8 @@ features, LightGBM and DeepFM rankers, served by FastAPI. The full walkthrough i
   After editing kaggle/build_notebook.py run `.\fr notebook`; tests/test_kaggle.py fails if the .ipynb is stale.
 - Raw data is found through `cfg.raw` (fashionrec/data/locate.py), which searches /kaggle/input when Kaggle moves the
   competition folder (it moved to /kaggle/input/competitions/<slug>/ in 2026). Don't read `cfg.data.raw_dir` directly.
+- Cloud Run's disk is memory and the service has 2 GiB (MEMORY / MEMORY_MB at the top of deploy.yml). The full model's
+  large files (CLIP ONNX, img/txt/item vectors, LARGE in serving/artifacts.py) must be opened through `large_file`,
+  which downloads one at a time from R2 and deletes it after loading; startup peaks at about 1.5 GB. Normalise vectors
+  in place (`_unit_rows`), never with a full-size temporary. scripts/check_model.py runs before each deploy and stops it
+  when the published model is missing, incomplete or too big; tests/test_cloud_memory.py covers all of this.

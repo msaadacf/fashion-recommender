@@ -11,6 +11,7 @@ from __future__ import annotations
 import gzip
 import html
 import re
+import threading
 from functools import lru_cache
 from pathlib import Path
 
@@ -131,23 +132,38 @@ class OnnxClip:
 
     def __init__(self, folder: str | Path):
         import onnxruntime as ort
+
+        from .artifacts import large_file
         folder = Path(folder)
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = 2
-        self.visual = ort.InferenceSession(str(folder / "clip_visual.onnx"), opts, providers=["CPUExecutionProvider"])
-        self.text = ort.InferenceSession(str(folder / "clip_text.onnx"), opts, providers=["CPUExecutionProvider"])
+        with large_file(folder, "clip_visual.onnx") as p:
+            self.visual = ort.InferenceSession(str(p), opts, providers=["CPUExecutionProvider"])
+        with large_file(folder, "clip_text.onnx") as p:
+            self.text = ort.InferenceSession(str(p), opts, providers=["CPUExecutionProvider"])
         self.tokenizer = ClipTokenizer(folder / "bpe_simple_vocab_16e6.txt.gz")
+        # One CLIP call at a time: the server has one CPU, so parallel calls are no faster, and each one needs its
+        # own working memory (20 photo searches at once could otherwise push the server past its memory limit).
+        self._lock = threading.Lock()
 
     def encode_images(self, images: list[Image.Image]) -> np.ndarray:
         x = np.stack([preprocess(im) for im in images]).astype(np.float32)
-        return _l2(self.visual.run(None, {"pixels": x})[0])
+        with self._lock:
+            out = self.visual.run(None, {"pixels": x})[0]
+        return _l2(out)
 
     def encode_texts(self, texts: list[str]) -> np.ndarray:
-        return _l2(self.text.run(None, {"tokens": self.tokenizer(texts)})[0])
+        tokens = self.tokenizer(texts)
+        with self._lock:
+            out = self.text.run(None, {"tokens": tokens})[0]
+        return _l2(out)
 
 
 def load_runtime(artifacts: Path, kind: str):
-    if kind == "clip" and (artifacts / "clip_visual.onnx").exists():
-        return OnnxClip(artifacts)
+    if kind == "clip":
+        try:
+            return OnnxClip(artifacts)
+        except FileNotFoundError as e:
+            print(f"CLIP not available ({e}); using the dev encoder")
     from ..features.encoders import DevEncoder
     return DevEncoder()

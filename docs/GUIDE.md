@@ -1,6 +1,6 @@
 # Fitted: Windows guide
 
-As of 1 Dec 2026.
+As of 2 Dec 2026.
 
 Every step from the zip file to a live app, written for your Dell Latitude 9420 on Windows with the project in `C:\Users\FG TECH\Desktop\fashion-recommender`. Each command says where to type it.
 
@@ -277,7 +277,7 @@ The API's own test page is at http://localhost:8080/docs, where you can call eac
 .\fr test
 ```
 
-About a minute. It should end with `24 passed`. These are the same tests GitHub runs on every push.
+About a minute. It should end with `36 passed`. These are the same tests GitHub runs on every push.
 
 To start the sample again from scratch later: `.\fr clean`, then 2.1 to 2.3.
 
@@ -616,7 +616,7 @@ gcloud billing projects link $env:PROJECT_ID --billing-account=<ACCOUNT_ID>
 gcloud services enable run.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com iam.googleapis.com cloudresourcemanager.googleapis.com compute.googleapis.com
 ```
 
-The second line takes a minute or two and ends with `finished successfully`. Write the project id in your notes as `GCP_PROJECT_ID`.
+The second line takes a minute or two and ends with `finished successfully`. The project id is the fitted-recsys-... name you typed on the $env:PROJECT\_ID line, not the long operations/... text that may print. Check it with gcloud config get-value project, and write it in your notes as `GCP_PROJECT_ID`.
 
 `us-central1` is one of the regions where Cloud Run's free allowance applies.
 
@@ -736,7 +736,7 @@ About 20 minutes. Part 7 (training) must have finished, because the app loads th
 
 1. In your repository, click **Actions**, then **deploy** in the left list.
 2. Click **Run workflow** (right side) > keep branch `main` > the green **Run workflow** button.
-3. Click the new run to watch it. It builds the app's container, uploads it to Google, deploys it to Cloud Run and checks it answers. That takes 5 to 8 minutes.
+3. Click the new run to watch it. It first checks the model you published in Part 7: that it is in R2, has every file, and fits in the app's memory. If anything is off, it stops within a minute with a message that says what to do (Part 13, Cloud). Then it builds the app's container, uploads it to Google, deploys it to Cloud Run and checks it answers. That takes 5 to 8 minutes.
 4. When it's green, the run's summary page ends with **Live at https://fashionrec-xxxxxxxx-uc.a.run.app**. Copy that address.
 
 From now on, every push to `main` that passes the tests redeploys by itself.
@@ -916,7 +916,11 @@ Find the message you see in the left column. If it isn't here, open Claude Code 
 | Deploy: `default compute service account ... does not exist` | Run `gcloud services enable compute.googleapis.com` (8.3), wait two minutes, re-run 8.5's access line and the deploy |
 | `Key creation is not allowed on this service account` | Your Google account is in an organization that blocks keys. Use a personal Gmail account for this project, or ask its admin to allow keys for this project |
 | App shows "internal error" right after deploy | Look at the Cloud Run logs (11.3). Usually a wrong `ARTIFACTS_URI`, R2 address or key, or no `LATEST` file yet in `fashion-models` (it appears after the first training run) |
-| Logs say memory limit exceeded | In `.github\workflows\deploy.yml` (Notepad), change `--memory 2Gi` to `--memory 4Gi`, push |
+| Deploy: The user-provided container failed to start and listen on the port defined provided by the PORT=8080 environment variable | Open the Logs URL printed in that step; the last red lines say why. Memory limit of 2048 MiB exceeded was a bug in zips before 2 Dec 2026: unzip the newest zip over your folder (1.5), run .\\fr test, then send it with 3.5. The deploy runs again by itself. If the newest zip still says that, raise the memory as in the too close row below. |
+| Deploy stops at Check the published model: No published model at s3://fashion-models/LATEST | Training hasn't published a model yet. Finish the Kaggle run with PUBLISH = True (Part 7), or publish by hand (11.4), then run the deploy workflow again. |
+| Deploy stops at Check the published model: The model ... is incomplete; missing ... | Publishing stopped part way. Publish again (Part 7 or 11.4), then run the deploy workflow again. |
+| Deploy stops at Check the published model: ... too close to Cloud Run's 2048 MB | At the top of .github\\workflows\\deploy.yml (Notepad), change MEMORY: 2Gi to MEMORY: 4Gi and MEMORY\_MB: 2048 to MEMORY\_MB: 4096, then send it with 3.5. 4 GB uses up Cloud Run's free monthly allowance twice as fast. |
+| Deploy stops at Check the published model: Not set in GitHub, No R2 bucket, or Couldn't read the model from R2 | The message names what to fix: the ARTIFACTS\_URI or R2\_ENDPOINT variable (9.2), or the R2\_ACCESS\_KEY\_ID or R2\_SECRET\_ACCESS\_KEY secret (9.1). |
 | Product pictures are broken | `IMAGE_BASE_URL` must be the r2.dev address with no slash at the end, and the bucket's public address must be enabled (5.1) |
 | `retrain` stops waiting after about 5.5 hours | The Kaggle run is still going. Let it finish, then publish by hand (11.4) |
 | `retrain`: `kaggle kernels push` 401 or 403 | Check the `KAGGLE_USERNAME` and `KAGGLE_API_TOKEN` (or `KAGGLE_KEY`) secrets (9.1) |

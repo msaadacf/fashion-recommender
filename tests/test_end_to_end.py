@@ -8,28 +8,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from fashionrec.config import load_config
-from fashionrec.data.synth import generate
 from fashionrec.eval.metrics import apk, map_at_k
-from fashionrec.pipeline.train_all import run
-
-
-@pytest.fixture(scope="session")
-def artifacts(tmp_path_factory):
-    root = tmp_path_factory.mktemp("fr")
-    generate(root / "raw", n_customers=700, n_products=120, weeks=8, seed=3, image_size=64)
-    cfg = load_config(None, artifacts_dir=str(root / "artifacts"), device="cpu",
-                      data={"raw_dir": str(root / "raw"), "work_dir": str(root / "work"), "weeks_history": 8,
-                            "max_customers": None, "eval_users": None},
-                      encoder={"kind": "dev", "image_size_stored": 64},
-                      als={"factors": 8, "iterations": 3},
-                      lightgcn={"dim": 8, "epochs": 2, "batch_size": 1024},
-                      two_tower={"dim": 8, "hidden": 16, "epochs": 1, "batch_size": 256, "target_weeks": 3,
-                                 "ablation": ["none"]},
-                      ranker={"k_per_source": 10, "train_users": None, "lgbm_estimators": 20, "deepfm_epochs": 1,
-                              "deepfm_batch": 512})
-    report = run(cfg)
-    return root, report
 
 
 def test_report_has_all_models(artifacts):

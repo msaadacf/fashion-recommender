@@ -11,6 +11,7 @@ from __future__ import annotations
 import csv
 import hmac
 import io
+import json
 import logging
 import os
 import tempfile
@@ -25,7 +26,7 @@ from PIL import Image
 from pydantic import BaseModel, Field
 
 from ..dsn import database_url
-from .artifacts import resolve_artifacts
+from .artifacts import peak_memory_mb, resolve_artifacts
 from .clip_runtime import load_runtime
 from .store import EventLog, ab_variant, open_store
 
@@ -39,12 +40,13 @@ S: dict = {}
 async def lifespan(app: FastAPI):
     t = time.time()
     art = resolve_artifacts()
+    # CLIP first, while memory is emptiest: each large file is loaded and then freed before the next one
+    S["enc"] = load_runtime(art, json.loads((art / "manifest.json").read_text(encoding="utf-8"))["encoder"])
     S["store"] = open_store(art)
-    S["enc"] = load_runtime(art, S["store"].manifest["encoder"])
     S["events"] = EventLog(database_url(), os.environ.get("EVENTS_DB", str(Path(tempfile.gettempdir()) / "fashionrec-events.sqlite")))
     S["image_base"] = os.environ.get("IMAGE_BASE_URL", "/images")
-    log.info("ready in %.1fs: %s items, encoder=%s, store=%s", time.time() - t, len(S["store"].items),
-             S["enc"].name, type(S["store"]).__name__)
+    log.info("ready in %.1fs: %s items, encoder=%s, store=%s, peak memory %s MB", time.time() - t,
+             len(S["store"].items), S["enc"].name, type(S["store"]).__name__, f"{peak_memory_mb() or 0:.0f}")
     yield
 
 

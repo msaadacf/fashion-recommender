@@ -13,6 +13,8 @@ env:
   REGION: ${{ vars.GCP_REGION || 'us-central1' }}
   SERVICE: fashionrec
   AR_REPO: fashionrec
+  MEMORY: 2Gi          # the full H&M model peaks at about 1.5 GB at startup (scripts/check_model.py checks the fit)
+  MEMORY_MB: 2048
 
 jobs:
   deploy:
@@ -21,6 +23,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Check the published model (exists, complete, fits in memory)
+        env:
+          ARTIFACTS_URI: ${{ vars.ARTIFACTS_URI }}
+          R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          pip install -q boto3==1.44.10
+          python scripts/check_model.py --memory-mb "$MEMORY_MB"
 
       - uses: google-github-actions/auth@v3
         with:
@@ -37,14 +53,20 @@ jobs:
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
 
       - name: Deploy to Cloud Run
+        id: deploy
         run: |
           gcloud run deploy "$SERVICE" \
             --image "$IMAGE" --region "$REGION" --platform managed \
             --allow-unauthenticated \
-            --memory 2Gi --cpu 1 --concurrency 20 --timeout 60 \
+            --memory "$MEMORY" --cpu 1 --concurrency 20 --timeout 60 \
             --min-instances 0 --max-instances 2 --cpu-boost \
             --set-env-vars "ARTIFACTS_URI=${{ vars.ARTIFACTS_URI }},IMAGE_BASE_URL=${{ vars.IMAGE_BASE_URL }},R2_ENDPOINT=${{ vars.R2_ENDPOINT }},DEPLOYED_SHA=${GITHUB_SHA::12}" \
             --set-secrets "DATABASE_URL=DATABASE_URL:latest,R2_ACCESS_KEY_ID=R2_ACCESS_KEY_ID:latest,R2_SECRET_ACCESS_KEY=R2_SECRET_ACCESS_KEY:latest,TEAM_KEY=TEAM_KEY:latest"
+
+      - name: If the app didn't start
+        if: failure() && steps.deploy.outcome == 'failure'
+        run: |
+          echo "::error::If the deploy step says the container failed to start, open the Logs URL printed in that step: the last red lines say why (guide Part 13, Cloud)."
 
       - name: Smoke test
         run: |
