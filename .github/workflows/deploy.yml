@@ -48,7 +48,8 @@ jobs:
         run: |
           gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
           IMAGE="$REGION-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/$AR_REPO/api:${GITHUB_SHA::12}"
-          docker build -t "$IMAGE" .
+          # one plain image, no attestation parts: they made the cleanup below fail ("referenced by parent manifests")
+          docker build --provenance=false --sbom=false -t "$IMAGE" .
           docker push "$IMAGE"
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
 
@@ -76,7 +77,18 @@ jobs:
           echo "Live at $URL" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep only the 2 newest images (Artifact Registry free tier is 0.5 GB)
+        # Housekeeping after the app is live: a hiccup here warns instead of turning the run red.
         run: |
           IMG="$REGION-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/$AR_REPO/api"
-          gcloud artifacts docker images list "$IMG" --sort-by=~UPDATE_TIME --format='value(version)' \
-            | tail -n +3 | while read -r d; do gcloud artifacts docker images delete "$IMG@$d" --delete-tags --quiet; done
+          gcloud artifacts docker images list "$IMG" --include-tags --format=json > images.json
+          # Each deploy pushes one tagged image. Delete the tagged ones older than the newest two...
+          jq -r '[.[] | select((.tags // "") | length > 0)] | sort_by(.updateTime) | reverse | .[2:][] | .version' images.json \
+            | while read -r d; do
+                gcloud artifacts docker images delete "$IMG@$d" --delete-tags --quiet \
+                  || echo "::warning::Could not delete old image $d; the next deploy tries again."
+              done
+          # ...then untagged leftovers. Parts still used by a kept image refuse to go; those are skipped.
+          jq -r '.[] | select((.tags // "") | length == 0) | .version' images.json \
+            | while read -r d; do
+                gcloud artifacts docker images delete "$IMG@$d" --quiet 2>/dev/null || echo "kept $d (part of a newer image)"
+              done

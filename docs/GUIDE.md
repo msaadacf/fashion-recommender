@@ -921,6 +921,7 @@ Find the message you see in the left column. If it isn't here, open Claude Code 
 | Deploy stops at Check the published model: The model ... is incomplete; missing ... | Publishing stopped part way. Publish again (Part 7 or 11.4), then run the deploy workflow again. |
 | Deploy stops at Check the published model: ... too close to Cloud Run's 2048 MB | At the top of .github\\workflows\\deploy.yml (Notepad), change MEMORY: 2Gi to MEMORY: 4Gi and MEMORY\_MB: 2048 to MEMORY\_MB: 4096, then send it with 3.5. 4 GB uses up Cloud Run's free monthly allowance twice as fast. |
 | Deploy stops at Check the published model: Not set in GitHub, No R2 bucket, or Couldn't read the model from R2 | The message names what to fix: the ARTIFACTS\_URI or R2\_ENDPOINT variable (9.2), or the R2\_ACCESS\_KEY\_ID or R2\_SECRET\_ACCESS\_KEY secret (9.1). |
+| Deploy: Keep only the 2 newest images fails with manifest is referenced by parent manifests | The app is live already; only the cleanup failed. It was a bug in zips before 2 Dec 2026 (evening): unzip the newest zip over your folder (1.5) and send it with 3.5. The next deploy cleans up the old images by itself. |
 | Product pictures are broken | `IMAGE_BASE_URL` must be the r2.dev address with no slash at the end, and the bucket's public address must be enabled (5.1) |
 | `retrain` stops waiting after about 5.5 hours | The Kaggle run is still going. Let it finish, then publish by hand (11.4) |
 | `retrain`: `kaggle kernels push` 401 or 403 | Check the `KAGGLE_USERNAME` and `KAGGLE_API_TOKEN` (or `KAGGLE_KEY`) secrets (9.1) |
