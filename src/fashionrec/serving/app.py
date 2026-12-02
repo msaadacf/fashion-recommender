@@ -24,6 +24,7 @@ from fastapi.staticfiles import StaticFiles
 from PIL import Image
 from pydantic import BaseModel, Field
 
+from ..dsn import database_url
 from .artifacts import resolve_artifacts
 from .clip_runtime import load_runtime
 from .store import EventLog, ab_variant, open_store
@@ -40,7 +41,7 @@ async def lifespan(app: FastAPI):
     art = resolve_artifacts()
     S["store"] = open_store(art)
     S["enc"] = load_runtime(art, S["store"].manifest["encoder"])
-    S["events"] = EventLog(os.environ.get("DATABASE_URL"), os.environ.get("EVENTS_DB", str(Path(tempfile.gettempdir()) / "fashionrec-events.sqlite")))
+    S["events"] = EventLog(database_url(), os.environ.get("EVENTS_DB", str(Path(tempfile.gettempdir()) / "fashionrec-events.sqlite")))
     S["image_base"] = os.environ.get("IMAGE_BASE_URL", "/images")
     log.info("ready in %.1fs: %s items, encoder=%s, store=%s", time.time() - t, len(S["store"].items),
              S["enc"].name, type(S["store"]).__name__)

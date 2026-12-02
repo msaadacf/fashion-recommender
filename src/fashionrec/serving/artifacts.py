@@ -14,6 +14,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from ..dsn import clean_endpoint
+
 SERVING_FILES = ["manifest.json", "metrics.json", "items.parquet", "img_emb.npy", "txt_emb.npy", "item_tt.npy",
                  "popular.npy", "user_tower.onnx", "clip_visual.onnx", "clip_text.onnx",
                  "bpe_simple_vocab_16e6.txt.gz"]
@@ -23,9 +25,10 @@ LOCAL_ONLY = ["customers.parquet", "history.parquet", "recs.parquet", "user_tt.n
 def r2_client():
     import boto3
     from botocore.config import Config
-    return boto3.client("s3", endpoint_url=os.environ["R2_ENDPOINT"], config=Config(max_pool_connections=32),
-                        aws_access_key_id=os.environ["R2_ACCESS_KEY_ID"],
-                        aws_secret_access_key=os.environ["R2_SECRET_ACCESS_KEY"], region_name="auto")
+    return boto3.client("s3", endpoint_url=clean_endpoint(os.environ["R2_ENDPOINT"]),
+                        config=Config(max_pool_connections=32),
+                        aws_access_key_id=os.environ["R2_ACCESS_KEY_ID"].strip(),
+                        aws_secret_access_key=os.environ["R2_SECRET_ACCESS_KEY"].strip(), region_name="auto")
 
 
 def resolve_artifacts() -> Path:
@@ -41,7 +44,7 @@ def resolve_artifacts() -> Path:
         print(f"LATEST points to {prefix}")
         dest = dest / prefix
         dest.mkdir(parents=True, exist_ok=True)
-    files = SERVING_FILES + ([] if os.environ.get("DATABASE_URL") else LOCAL_ONLY)
+    files = SERVING_FILES + ([] if os.environ.get("DATABASE_URL", "").strip() else LOCAL_ONLY)
     t = time.time()
 
     def get(name):

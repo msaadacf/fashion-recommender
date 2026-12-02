@@ -27,3 +27,9 @@ features, LightGBM and DeepFM rankers, served by FastAPI. The full walkthrough i
 - torch and torchvision must come from the same build (both from PyPI, or both from the PyTorch CPU index as in
   ci.yml); a mixed pair fails with "operator torchvision::nms does not exist".
 - .gitignore anchors `/data/` and `/artifacts/` to the top folder; an unanchored `data/` would drop src/fashionrec/data.
+- The Kaggle notebook stays thin: it clones the repo, installs requirements-kaggle.txt (pinned to the same versions as
+  requirements-train/serve, with Kaggle's own torch and torchvision held fixed), runs `fashionrec.preflight`, then each
+  step through `run()`, which stops the notebook when a step fails. Never use `!` shell cells (they don't stop it).
+  After editing kaggle/build_notebook.py run `.\fr notebook`; tests/test_kaggle.py fails if the .ipynb is stale.
+- Raw data is found through `cfg.raw` (fashionrec/data/locate.py), which searches /kaggle/input when Kaggle moves the
+  competition folder (it moved to /kaggle/input/competitions/<slug>/ in 2026). Don't read `cfg.data.raw_dir` directly.

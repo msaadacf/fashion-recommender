@@ -12,7 +12,6 @@ Time is stored as `days_back` (0 = last day in the data) and `week`
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -47,7 +46,7 @@ def build_item_text(a: pd.DataFrame) -> pd.Series:
 
 
 def prepare(cfg: Config) -> dict:
-    raw, work = Path(cfg.data.raw_dir), cfg.work
+    raw, work = cfg.raw, cfg.work
     work.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(cfg.data.seed)
 

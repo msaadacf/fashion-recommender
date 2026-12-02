@@ -27,7 +27,7 @@ def _save_thumb(im, dst: Path, size: int) -> None:
 
 
 def embed_items(cfg: Config, make_thumbs: bool = True) -> None:
-    work, raw = cfg.work, Path(cfg.data.raw_dir)
+    work, raw = cfg.work, cfg.raw
     art = pd.read_parquet(work / "articles.parquet")
     enc = get_encoder(cfg.encoder.kind, cfg.encoder.clip_model, cfg.encoder.clip_pretrained, cfg.torch_device)
     bs = cfg.encoder.batch_size

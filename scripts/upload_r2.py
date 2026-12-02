@@ -24,14 +24,17 @@ from pathlib import Path
 import boto3
 from boto3.s3.transfer import TransferConfig
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+from fashionrec.dsn import clean_endpoint  # noqa: E402
+
 
 def client():
     for k in ("R2_ENDPOINT", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"):
         if not os.environ.get(k):
             sys.exit(f"missing environment variable {k}")
-    return boto3.client("s3", endpoint_url=os.environ["R2_ENDPOINT"],
-                        aws_access_key_id=os.environ["R2_ACCESS_KEY_ID"],
-                        aws_secret_access_key=os.environ["R2_SECRET_ACCESS_KEY"], region_name="auto")
+    return boto3.client("s3", endpoint_url=clean_endpoint(os.environ["R2_ENDPOINT"]),
+                        aws_access_key_id=os.environ["R2_ACCESS_KEY_ID"].strip(),
+                        aws_secret_access_key=os.environ["R2_SECRET_ACCESS_KEY"].strip(), region_name="auto")
 
 
 def existing(s3, bucket: str, prefix: str) -> dict:
@@ -48,8 +51,13 @@ def existing(s3, bucket: str, prefix: str) -> dict:
 
 
 def upload_tree(src: Path, bucket: str, prefix: str, cache: str, workers: int = 32) -> None:
-    s3 = client()
+    # Stop with a clear message rather than "0 files": a wrong --src would otherwise look like a success.
+    if not src.is_dir():
+        sys.exit(f"folder not found: {src.resolve()} (check --src; the sample pictures come from .\\fr train)")
     files = [p for p in src.rglob("*") if p.is_file()]
+    if not files:
+        sys.exit(f"folder is empty: {src.resolve()} (check --src)")
+    s3 = client()
     have = existing(s3, bucket, prefix)
     todo = []
     for p in files:

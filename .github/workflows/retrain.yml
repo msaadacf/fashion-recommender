@@ -27,6 +27,8 @@ jobs:
         run: |
           sed -i "s/KAGGLE_USERNAME/$KAGGLE_USERNAME/" kaggle/kernel-metadata.json
           sed -i "s#^REPO_URL = .*#REPO_URL = \"https://github.com/${GITHUB_REPOSITORY}.git\"#" kaggle/build_notebook.py
+          # this workflow publishes from GitHub below, so the Kaggle run only trains (no Kaggle secrets needed)
+          sed -i "s#^PUBLISH = .*#PUBLISH = False#" kaggle/build_notebook.py
           python kaggle/build_notebook.py
           kaggle kernels push -p kaggle
 

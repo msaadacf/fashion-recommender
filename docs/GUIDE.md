@@ -277,7 +277,7 @@ The API's own test page is at http://localhost:8080/docs, where you can call eac
 .\fr test
 ```
 
-About a minute. It should end with `10 passed`. These are the same tests GitHub runs on every push.
+About a minute. It should end with `24 passed`. These are the same tests GitHub runs on every push.
 
 To start the sample again from scratch later: `.\fr clean`, then 2.1 to 2.3.
 
@@ -361,6 +361,8 @@ git commit -m "<what you changed>"
 git push
 ```
 
+Kaggle downloads the code from GitHub at the start of every run, so a code fix reaches Kaggle with a push alone. Only a change to the notebook file itself (`kaggle\fashionrec_train.ipynb`) also needs the import in 7.1 step 2 again.
+
 ## Part 4: Kaggle account and data access
 
 About 10 minutes. Kaggle hosts the H&M data and gives you a free GPU to train on.
@@ -417,7 +419,7 @@ If the endpoint isn't shown, find your **Account ID** on the R2 overview page (r
 
 ### 5.3 Test it from the laptop (optional, 2 minutes)
 
-This uploads the sample pictures into a `test` folder, which proves the keys work. It needs the sample from Part 2. Paste each line after replacing the placeholders, keeping the quotes:
+This uploads the sample pictures into a `test` folder, which proves the keys work. It needs the sample pictures, which .\\fr train makes in Part 2.2; if the folder is missing, the script stops with folder not found. Paste each line after replacing the placeholders, keeping the quotes:
 
 **Where: PowerShell, project folder**
 
@@ -494,7 +496,7 @@ About 20 minutes of clicking, then 2 to 3 hours of training you don't have to wa
 **Where: browser**
 
 1. Open https://www.kaggle.com/code and click **New Notebook** (or **+ Create** > **New Notebook**).
-2. In the notebook's top menu, click **File** > **Import Notebook**. Click **Browse files**, go to `C:\Users\FG TECH\Desktop\fashion-recommender\kaggle`, pick `fashionrec_train.ipynb` and click **Import**. The notebook fills with 7 cells. Make sure it's the version you rebuilt in 3.2.
+2. In the notebook's top menu, click **File** > **Import Notebook**. Click **Browse files**, go to `C:\Users\FG TECH\Desktop\fashion-recommender\kaggle`, pick `fashionrec_train.ipynb` and click **Import**. The notebook fills with 8 cells. Make sure it's the version you rebuilt in 3.2. If you made this notebook on an earlier try, open it, click Edit and import the same way: the cells are replaced. Then check the right-hand panel still shows the GPU, Internet On and the H&M input.
 3. Rename it: click the title at the top left and type `fashionrec-train`.
 4. Turn on the GPU and internet. In the right-hand panel (click the small arrow at the right edge if it's hidden), under **Session options**:
    - **Accelerator:** **GPU T4 x2** (or **GPU P100**). Confirm if asked.
@@ -512,7 +514,7 @@ About 20 minutes of clicking, then 2 to 3 hours of training you don't have to wa
 
 Make sure the **Attach to notebook** box is ticked next to each one, then close the Secrets window. Secrets stay in your Kaggle account; they are not saved in the notebook.
 
-7. Click into the second cell and check `REPO_URL` shows your GitHub username.
+7. Click into the second cell and check `REPO_URL` shows your GitHub username, and that PUBLISH = True. The run then publishes to R2 and Neon at the end, using the four secrets. Set it to False only to train without publishing; you then publish by hand with 11.4.
 
 ### 7.2 Start the run
 
@@ -520,11 +522,15 @@ Make sure the **Attach to notebook** box is ticked next to each one, then close 
 
 Click **Save Version** (top right) > choose **Save & Run All (Commit)** > **Save**. This runs the whole notebook on Kaggle's machine even if you close the browser or turn the laptop off.
 
+**The first 3 minutes check everything.** Before any training, the notebook checks that the H&M data is attached, the pictures are there, the GPU is on, all four secrets are attached, Neon accepts your `DATABASE_URL` (so a reset password that didn't make it into the secret shows up here) and the R2 keys can write to both buckets. If anything is off, the run stops there and the version shows **Error**. The log lists each problem after the word `FIX`, with what to do. Fix those and click **Save Version** again. When everything is right, the log shows a column of `ok` lines and `All checks passed`.
+
+Any later step that fails also stops the run right there, with `This step failed` under it. The cause is in the lines just above; look it up in Part 13.
+
 To follow it, click **View Active Events** at the bottom left of any Kaggle page (or open the notebook and its **Versions** list). The log streams there.
 
 | Stage | Roughly |
 | --- | --- |
-| Download your code, install libraries | 2 minutes |
+| Download your code, install libraries, check every setting | 3 minutes |
 | Prepare data (last 12 weeks, 200,000 sampled customers) | 3 minutes |
 | CLIP image and text vectors for 105,000 products, thumbnails | 25 to 40 minutes |
 | Train fold: ALS, LightGCN, two-tower | 15 minutes |
@@ -551,7 +557,7 @@ SELECT count(*) FROM recs;
 
 The first shows about 200,000 and the second about 400,000 (one top 12 per customer for each of the two rankers).
 
-If a step failed, the red error is at the bottom of the log; find it in Part 13. You can run it again with **Save Version**; files already uploaded are skipped. If the last cell said `secrets not available, skipping publish`, the training still worked: fix the secrets (step 7.1.6) and run again, or publish by hand (Part 11.4).
+If a step failed, the run stopped at that step. The reason is just above the red error at the bottom of the log; find it in Part 13, fix it and click **Save Version** again. Files already uploaded are skipped. If you set `PUBLISH = False`, the training still produced everything: publish it by hand (Part 11.4).
 
 ## Part 8: Google Cloud project, from PowerShell
 
@@ -865,6 +871,8 @@ Find the message you see in the left column. If it isn't here, open Claude Code 
 | `.\fr : The term '.\fr' is not recognized` | You're not in the project folder. Check the prompt ends in `fashion-recommender>`, or run the `cd "C:\Users\FG TECH\Desktop\fashion-recommender"` line from How to read this guide |
 | `py : The term 'py' is not recognized` | The Python install manager isn't installed, or this window was open before you installed it. Do 1.2, then open a new PowerShell window |
 | Could not find module ...lib\_lightgbm.dll (or one of its dependencies) | Install the Visual C++ Redistributable (1.4 step 4), close and reopen PowerShell, then .\\fr check. No need to run setup again |
+| psycopg.ProgrammingError: invalid connection option "postgresql://..." | A space or line break slipped in front of the address when you pasted it. Type the line again so the quote is followed directly by postgresql:// (zips from 1 Dec 2026 ignore the stray space for you). |
+| no trained model in ...artifacts\\sample | Run .\\fr sample and then .\\fr train (Part 2) first; they create artifacts\\sample. |
 | The 'install' command is unavailable because this is the legacy py.exe command | An older Python left its old launcher behind. Easiest: download the latest zip, unzip it over the folder (1.5), and run .\\fr setup; it uses the Python 3.13 you already have. Or uninstall Python Launcher in Settings > Apps > Installed apps, install the Python install manager (1.2), open a new PowerShell window and run .\\fr setup |
 | `No suitable Python runtime found` or setup can't find 3.12 | Run `py install 3.12` yourself and answer its questions, then `.\fr setup` again |
 | `running scripts is disabled on this system` | You ran a `.ps1` file directly. Use the `.\fr ...` commands, which don't need that setting |
@@ -884,14 +892,19 @@ Find the message you see in the left column. If it isn't here, open Claude Code 
 
 | You see | Fix |
 | --- | --- |
-| No GPU, or `pip` can't download | Verify your phone (Part 4 step 2), then set Accelerator to a GPU and Internet to On (7.1 step 4) |
-| Input folder missing, or 403 on the competition data | Accept the competition rules (Part 4 step 3) and add the competition as Input (7.1 step 5) |
-| `git clone` fails | The GitHub repository must be public and `REPO_URL` must have your username (3.2) |
+| `FileNotFoundError` for `/kaggle/input/h-and-m-personalized-fashion-recommendations/transactions_train.csv` | Kaggle moved competition data to `/kaggle/input/competitions/`. Zips from 1 Dec 2026 find the data wherever it is: unzip the latest over the folder (1.5), push (3.5), import the notebook again (7.1 step 2) and run again |
+| `FIX  The H&M competition data is not attached` | Accept the competition rules (Part 4 step 3) and add the competition as Input (7.1 step 5). The message also lists what is attached |
+| `FIX  No GPU` | Verify your phone (Part 4 step 2), then set Accelerator to a GPU (7.1 step 4) |
+| `Could not download the code from GitHub` | Set Internet to On (7.1 step 4). The repository must be public and `REPO_URL` must have your username (3.2) |
+| `FIX  Kaggle secret(s) not attached` | **Add-ons** > **Secrets**: add the ones it names and tick each one's box for this notebook (7.1 step 6). Or set `PUBLISH = False` and publish by hand (11.4) |
+| `FIX  Can't connect to Neon` with `password authentication failed` | The secret holds an old password. In Neon, click **Connect**, copy the address again, and paste it as the new value of the `DATABASE_URL` secret (**Add-ons** > **Secrets**, the pencil next to it) |
+| `FIX  R2 bucket ...` with `NoSuchBucket`, `AccessDenied` or `SignatureDoesNotMatch` | The message says which: a bucket name doesn't match 5.1, the token lacks Object Read & Write on both buckets, or a key was mistyped (5.2) |
+| `This step failed (exit code 1)` | The real error is in the lines just above it. Look for it in this table |
+| `ERROR: pip's dependency resolver does not currently take into account ...` while installing | Normal. It's about Kaggle's own packages, which this project doesn't use; the run carries on |
 | CUDA out of memory | In `configs\full.yaml` (Notepad), set `two_tower` `batch_size: 1024` and `lightgcn` `batch_size: 8192`, push to GitHub (3.5), run again |
 | Out of RAM in "prod: score and export" | In `configs\full.yaml`, set `serve_customers: 100000`, push, run again |
 | The run takes too long | In `configs\full.yaml`, set `data` `max_customers: 100000` and add the line `   ablation: [none, both] ` (two spaces first) under `two_tower:`, push, run again |
 | An error in the CLIP ONNX export | Copy the last 30 lines of the log and ask Claude Code; Kaggle's PyTorch version may differ from the one I tested |
-| `secrets not available, skipping publish` | Add the 4 secrets and tick **Attach to notebook** (7.1 step 6), or publish by hand (11.4) |
 
 ### Cloud
 

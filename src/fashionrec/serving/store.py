@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import sqlite3
 import threading
 import time
@@ -20,6 +19,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from ..dsn import database_url
 from .reasons import REASON_LABELS
 
 
@@ -320,5 +320,5 @@ class EventLog:
 
 
 def open_store(artifacts: Path) -> LocalStore:
-    dsn = os.environ.get("DATABASE_URL")
+    dsn = database_url()
     return PgStore(artifacts, dsn) if dsn else LocalStore(artifacts)

@@ -1,6 +1,6 @@
 # Real H&M data on a Kaggle GPU notebook (P100 / T4, 30 GB RAM).
 data:
-  raw_dir: /kaggle/input/h-and-m-personalized-fashion-recommendations
+  raw_dir: /kaggle/input/competitions/h-and-m-personalized-fashion-recommendations  # found anywhere under /kaggle/input if Kaggle moves it
   work_dir: /tmp/work            # scratch disk, not saved as notebook output
   weeks_history: 12
   max_customers: 200000

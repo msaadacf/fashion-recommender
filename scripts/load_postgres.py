@@ -20,6 +20,7 @@ import pandas as pd
 import psycopg
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+from fashionrec.dsn import clean_dsn
 from fashionrec.serving.reasons import REASON_CODE
 
 SCHEMA = Path(__file__).resolve().parent.parent / "db" / "schema.sql"
@@ -44,9 +45,12 @@ def main():
     ap.add_argument("--artifacts", required=True)
     ap.add_argument("--dsn", default=os.environ.get("DATABASE_URL"))
     a = ap.parse_args()
+    a.dsn = clean_dsn(a.dsn)
     if not a.dsn:
         sys.exit("set DATABASE_URL or pass --dsn")
     art = Path(a.artifacts)
+    if not (art / "customers.parquet").exists():
+        sys.exit(f"no trained model in {art.resolve()}: run .\\fr train first (or check --artifacts)")
 
     cust = pd.read_parquet(art / "customers.parquet")
     hist = pd.read_parquet(art / "history.parquet").set_index("cidx")["items"]

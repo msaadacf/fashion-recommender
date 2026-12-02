@@ -1,0 +1,19 @@
+# What the Kaggle training notebook installs on top of Kaggle's image. Same versions as requirements-train.txt
+# and requirements-serve.txt (a test keeps them equal), so Kaggle runs the versions the tests ran.
+# torch and torchvision are left out on purpose: the notebook keeps Kaggle's own GPU build of both.
+numpy==2.5.5
+pandas==3.1.1
+pyarrow==26.0.1
+scipy==1.18.1
+scikit-learn==1.9.1
+pyyaml==6.0.4
+pillow==13.0.0
+open_clip_torch==4.2.2
+implicit==0.7.3
+lightgbm==4.7.0
+onnx==1.23.2
+onnxscript==0.7.2
+onnxruntime==1.32.0
+regex==2026.11.19
+psycopg[binary]==3.3.9
+boto3==1.44.10

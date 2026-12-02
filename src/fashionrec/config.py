@@ -102,6 +102,12 @@ class Config:
         return "cuda" if torch.cuda.is_available() else "cpu"
 
     @property
+    def raw(self) -> Path:
+        """Folder with the raw CSVs and images. On Kaggle it is found even if Kaggle moved it."""
+        from .data.locate import find_raw_dir
+        return find_raw_dir(self.data.raw_dir)
+
+    @property
     def work(self) -> Path:
         return Path(self.data.work_dir)
 
