@@ -37,6 +37,25 @@ def r2_client():
                         aws_secret_access_key=os.environ["R2_SECRET_ACCESS_KEY"].strip(), region_name="auto")
 
 
+def is_remote(folder: Path) -> bool:
+    """True when the folder mirrors a model in R2 (the cloud), False for a local folder (laptop, tests)."""
+    return str(Path(folder)) in _REMOTE
+
+
+def _download(s3, bucket: str, key: str, dest: Path, tries: int = 4) -> None:
+    """Download one file, trying again after a short wait: one network hiccup must not cost the app a model file."""
+    for attempt in range(1, tries + 1):
+        try:
+            s3.download_file(bucket, key, str(dest))
+            return
+        except Exception as e:
+            code = getattr(e, "response", {}).get("Error", {}).get("Code", "")
+            if attempt == tries or code in ("404", "NoSuchKey", "NoSuchBucket", "403", "AccessDenied"):
+                raise
+            print(f"{key}: download failed ({e}); trying again")
+            time.sleep(2 * attempt)
+
+
 def resolve_artifacts() -> Path:
     """Local folder with the model. From R2 only the small files are downloaded here; large_file fetches the rest."""
     uri = os.environ.get("ARTIFACTS_URI", "artifacts/sample")
@@ -57,7 +76,7 @@ def resolve_artifacts() -> Path:
 
     def get(name):
         try:
-            s3.download_file(bucket, f"{prefix}/{name}".lstrip("/"), str(dest / name))
+            _download(s3, bucket, f"{prefix}/{name}".lstrip("/"), dest / name)
         except Exception as e:   # optional files (e.g. CLIP for dev artifacts) may be missing
             print(f"artifact {name} not downloaded: {e}")
 
@@ -82,7 +101,7 @@ def large_file(folder: Path, name: str):
         s3, bucket, prefix = remote
         t = time.time()
         try:
-            s3.download_file(bucket, f"{prefix}/{name}".lstrip("/"), str(path))
+            _download(s3, bucket, f"{prefix}/{name}".lstrip("/"), path)
             print(f"{name}: {path.stat().st_size / 1e6:.0f} MB in {time.time() - t:.1f}s")
         except Exception as e:
             print(f"artifact {name} not downloaded: {e}")

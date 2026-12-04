@@ -22,7 +22,7 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from PIL import Image
+from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
 
 from ..dsn import database_url
@@ -101,6 +101,7 @@ def health():
 def config():
     m = store().manifest
     return {"image_base": S["image_base"], "models": store().models, "encoder": S["enc"].name,
+            "model_encoder": m["encoder"],
             "n_items": m["n_items"], "n_customers": m["n_customers_served"], "data_max_date": m["data_max_date"],
             "trained": m["created_utc"], "team_locked": bool(os.environ.get("TEAM_KEY"))}
 
@@ -186,16 +187,31 @@ def search(q: str = Query(..., min_length=2, max_length=200), k: int = Query(24,
     return store().search_vec(vec, k)
 
 
-@app.post("/api/search/image")
-async def search_image(file: UploadFile = File(...), k: int = Query(24, le=60)):
-    data = await file.read()
-    if len(data) > 8_000_000:
-        raise HTTPException(413, "image too large (8 MB max)")
+def read_photo(data: bytes) -> Image.Image:
+    """Any photo Pillow reads (JPG, PNG, WebP, AVIF, GIF...), upright, at most 1024 px: CLIP only sees 224 px."""
     try:
-        img = Image.open(io.BytesIO(data)).convert("RGB")
+        img = Image.open(io.BytesIO(data))
+        img.draft("RGB", (1024, 1024))          # JPEG: decode at reduced size, much less memory for phone photos
+        img = ImageOps.exif_transpose(img)
+        img.thumbnail((1024, 1024))
+        return img.convert("RGB")
     except Exception:
         raise HTTPException(400, "not an image")
-    vec = S["enc"].encode_images([img])[0]
+
+
+@app.post("/api/search/image")
+def search_image(file: UploadFile = File(...), k: int = Query(24, le=60)):
+    # a plain def: FastAPI runs it in a worker thread, so a photo search never holds up other requests
+    data = file.file.read(8_000_001)
+    if len(data) > 8_000_000:
+        raise HTTPException(413, "image too large (8 MB max)")
+    img = read_photo(data)
+    try:
+        vec = S["enc"].encode_images([img])[0]
+    except Exception as e:
+        log.exception("photo search failed")
+        raise HTTPException(500, {"message": "Photo search failed on the server. Please try again.",
+                                  "reason": f"{type(e).__name__}: {str(e)[:300]}"})
     return store().search_vec(vec, k, text_weight=0.0)
 
 

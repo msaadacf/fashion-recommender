@@ -69,11 +69,10 @@ jobs:
         run: |
           echo "::error::If the deploy step says the container failed to start, open the Logs URL printed in that step: the last red lines say why (guide Part 13, Cloud)."
 
-      - name: Smoke test
+      - name: Check the live app (search, photo search, pictures)
         run: |
           URL=$(gcloud run services describe "$SERVICE" --region "$REGION" --format 'value(status.url)')
-          for _ in 1 2 3 4 5 6; do if curl -fsS "$URL/health"; then break; fi; sleep 20; done
-          curl -fsS "$URL/api/config"
+          python scripts/smoke_test.py "$URL"
           echo "Live at $URL" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep only the 2 newest images (Artifact Registry free tier is 0.5 GB)

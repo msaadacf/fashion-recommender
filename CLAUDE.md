@@ -38,3 +38,9 @@ features, LightGBM and DeepFM rankers, served by FastAPI. The full walkthrough i
   which downloads one at a time from R2 and deletes it after loading; startup peaks at about 1.5 GB. Normalise vectors
   in place (`_unit_rows`), never with a full-size temporary. scripts/check_model.py runs before each deploy and stops it
   when the published model is missing, incomplete or too big; tests/test_cloud_memory.py covers all of this.
+- In static/index.html, `el.onkeydown = e => e.key === "Enter" && go()` returns false for every other key, which
+  cancels it: nothing can be typed. Write handlers with braces. tests/test_end_to_end.py checks this.
+- In the cloud the CLIP encoder must load (no silent fallback to the dev encoder), and downloads from R2 are retried.
+  scripts/smoke_test.py runs after each deploy: encoder, text search, photo search, product pictures.
+- All page text is in static/index.html (reason labels in serving/reasons.py); docs/GUIDE.md Part 15 tells the owner
+  where each piece is, so update it when page text moves or changes.

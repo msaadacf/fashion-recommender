@@ -47,3 +47,27 @@ def test_clean_endpoint_drops_bucket_and_spaces():
         assert clean_endpoint(pasted) == base, repr(pasted)
     assert clean_endpoint("http://127.0.0.1:9000/x") == "http://127.0.0.1:9000"
     assert clean_endpoint("") is None
+
+
+def test_smoke_test_reports_what_is_wrong(monkeypatch):
+    spec = importlib.util.spec_from_file_location("smoke_test", SCRIPT.parent / "smoke_test.py")
+    st = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(st)
+    monkeypatch.setattr(st.time, "sleep", lambda s: None)
+    item = {"name": "Coat", "image": "010/0108775015.jpg", "has_image": True}
+    cfg = {"n_items": 3, "encoder": "dev", "model_encoder": "clip", "image_base": "https://pub-x.r2.dev"}
+
+    def fake(url, data=None, headers=None, timeout=90):
+        if url.endswith("/health"):
+            return 200, {"status": "ok"}
+        if url.endswith("/api/config"):
+            return 200, cfg
+        if "/api/search/image" in url:
+            return 500, {"detail": {"message": "Photo search failed.", "reason": "RuntimeError: boom"}}
+        if "/api/search" in url:
+            return 200, [item]
+        return 404, b"not found"                                  # the picture
+    monkeypatch.setattr(st, "call", fake)
+    errors, _ = st.check("https://app")
+    text = " ".join(errors)
+    assert "runs the dev encoder" in text and "RuntimeError: boom" in text and "No product picture loads" in text

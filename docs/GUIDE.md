@@ -1,6 +1,6 @@
 # Fitted: Windows guide
 
-As of 2 Dec 2026.
+As of 3 Dec 2026.
 
 Every step from the zip file to a live app, written for your Dell Latitude 9420 on Windows with the project in `C:\Users\FG TECH\Desktop\fashion-recommender`. Each command says where to type it.
 
@@ -277,7 +277,7 @@ The API's own test page is at http://localhost:8080/docs, where you can call eac
 .\fr test
 ```
 
-About a minute. It should end with `36 passed`. These are the same tests GitHub runs on every push.
+About a minute. It should end with `40 passed`. These are the same tests GitHub runs on every push.
 
 To start the sample again from scratch later: `.\fr clean`, then 2.1 to 2.3.
 
@@ -922,6 +922,9 @@ Find the message you see in the left column. If it isn't here, open Claude Code 
 | Deploy stops at Check the published model: ... too close to Cloud Run's 2048 MB | At the top of .github\\workflows\\deploy.yml (Notepad), change MEMORY: 2Gi to MEMORY: 4Gi and MEMORY\_MB: 2048 to MEMORY\_MB: 4096, then send it with 3.5. 4 GB uses up Cloud Run's free monthly allowance twice as fast. |
 | Deploy stops at Check the published model: Not set in GitHub, No R2 bucket, or Couldn't read the model from R2 | The message names what to fix: the ARTIFACTS\_URI or R2\_ENDPOINT variable (9.2), or the R2\_ACCESS\_KEY\_ID or R2\_SECRET\_ACCESS\_KEY secret (9.1). |
 | Deploy: Keep only the 2 newest images fails with manifest is referenced by parent manifests | The app is live already; only the cleanup failed. It was a bug in zips before 2 Dec 2026 (evening): unzip the newest zip over your folder (1.5) and send it with 3.5. The next deploy cleans up the old images by itself. |
+| Deploy stops at Check the live app with Photo search failed, Text search failed or runs the dev encoder | The app is up but a search doesn't work. The Reason part of the message says why; paste the red lines to Claude Code. runs the dev encoder means the CLIP files couldn't be read from R2: publish again (11.4) and run deploy again. |
+| Deploy stops at Check the live app with No product picture loads, or warns that some pictures didn't load | HTTP 404 means the pictures aren't in the fashion-images bucket: run the Kaggle notebook again with PUBLISH = True (it uploads only what's missing). HTTP 429 means Cloudflare's free r2.dev address turned requests away for a moment; the shop retries pictures by itself. Any other code: check IMAGE\_BASE\_URL (9.2) and the bucket's public address (5.1). |
+| Nothing can be typed into the search box or the team key box | A bug in zips before 3 Dec 2026. Unzip the newest zip over your folder (1.5) and send it with 3.5. |
 | Product pictures are broken | `IMAGE_BASE_URL` must be the r2.dev address with no slash at the end, and the bucket's public address must be enabled (5.1) |
 | `retrain` stops waiting after about 5.5 hours | The Kaggle run is still going. Let it finish, then publish by hand (11.4) |
 | `retrain`: `kaggle kernels push` 401 or 403 | Check the `KAGGLE_USERNAME` and `KAGGLE_API_TOKEN` (or `KAGGLE_KEY`) secrets (9.1) |
@@ -942,3 +945,80 @@ The job you're aiming for asks about recommendation and ranking systems, neural 
 7. **Honest evaluation.** Time-based folds, features only from before the label week, retrievers refit per fold, simple baselines included. "Repurchase plus trending" is a famously strong H&M baseline.
 8. **Production.** Top 12 per customer computed in batch and stored in Postgres; photo search, text search, new-shopper picks and targeting run live in the API with ONNX, so the container has no PyTorch (about 210 MB). Versioned models with an atomic `LATEST` pointer, a table swap in Postgres, scheduled GPU retraining, CI with an end-to-end test, daily monitoring, and an A/B split between the two rankers with click logging. All on free tiers.
 9. **What you'd do next** (a good closing answer): train a click model from the logged clicks, add a session model for in-the-moment intent, try a fashion-specific CLIP such as Marqo FashionCLIP (the switch is noted in `configs\full.yaml`, untested), turn ranker scores into purchase probabilities for campaign sizing, and use a proper sequential test for the A/B split.
+
+## Part 15: Changing the words in the app
+
+About 10 minutes, plus a deploy. Almost every word you see in the app lives in one file, `src\fashionrec\serving\static\index.html`. The only other one is `src\fashionrec\serving\reasons.py`, for the short reason under each pick on **For you**. Product names, colours and types come from the H&M data and can't be changed here.
+
+### 15.1 Find and change the words
+
+**Where: laptop** (Notepad)
+
+1. In File Explorer, open the project folder, then `src` > `fashionrec` > `serving` > `static`. Right-click `index.html` > **Open with** > **Notepad**.
+2. Press **Ctrl+F**, type a few words exactly as you see them in the app (for example `Clothes picked for you`) and press Enter. Notepad jumps to them.
+3. Change only the words themselves. Leave everything around them as it is: the `<` and `>` signs, anything written like `id="..."`, `class="..."` or `data-tab="..."`, the quote marks around a sentence, and anything inside `${ }`.
+4. Repeat for every change, then **File** > **Save** (Ctrl+S).
+
+Rules that keep the page working:
+
+- Words between `>` and `<`, like `<h2>Shop by photo</h2>`: change freely.
+- Words in quotes inside the script at the bottom, like `"No close matches."`: change the words, keep both quote marks. Don't type a `"` inside them; use a `'` instead.
+- Words between backticks, like `` `Results for "${q}"` ``: change the words, keep the backticks and keep `${q}` (it's where the app puts the shopper's search).
+- `&amp;` shows as &, and `&times;` is the × close button. Type & as `&amp;` in the top part of the file.
+- Grey hint text in a box is the `placeholder="..."` next to it: change the words inside its quotes.
+
+### 15.2 What to search for
+
+| In the app | Search for (Ctrl+F) | Notes |
+| --- | --- | --- |
+| Browser tab name | `Fitted · Fashion Recommender` | Inside `<title>` near the top |
+| Logo | `Fitted<span` | Change only the word `Fitted` before `<span` |
+| Text next to the logo (shop) | `Clothes picked for you` | It appears twice: once in the header, once in the script (the script one wins). Change both |
+| Text next to the logo (team) | `Merchandising and marketing` | In the script |
+| Small TEAM badge | `>TEAM<` |  |
+| Tab names | `>For you<`, `>New shopper<`, `>Shop by photo<`, `>Search<`, `>Campaign targeting<`, `>Model report<` |  |
+| Back to the shop link | `Back to the shop` |  |
+| For you: heading and line under it | `<h2>Picked for you`, `Your top 12` |  |
+| For you: customer panel | `Demo: sign in as a customer`, `This demo has no real logins`, `Show other customers`, `Or paste a customer id`, `>Go<`, `Choose a customer to sign in.` |  |
+| For you: section titles | `Picked for you`, `Your recent purchases`, `Bestsellers right now` | `Picked for you` appears in several places; Notepad's Find Next (F3) steps through them |
+| For you: messages | `No recent purchases.`, `No stored picks`, `This customer is in the`, `Previewing`, `We couldn't find that customer.` |  |
+| Reason under each pick | `Recommended for you`, `Bought before`, `Trending this week` and the other lines | In `reasons.py`, not index.html. Change the words only; keep the order and the number of lines |
+| New shopper page | `New here? Tap what you like`, `Heart a few products`, `Nothing liked yet`, `Start over`, `Trending now`, `No more picks right now.` |  |
+| Shop by photo page | `<h2>Shop by photo`, `Upload a photo of an outfit`, `Drop a photo here`, `Drop another photo`, `Closest products`, `Searching…`, `No close matches.`, `That file isn't a photo` |  |
+| Search page | `Describe it`, `Say what you're after`, `e.g. black wool coat`, `Results for`, `No products match. Try other words.` |  |
+| Search suggestion buttons | `"black wool coat", "striped summer top"` | One list in the script; keep each one in quotes with commas between |
+| Every How this works box | `How this works` | The paragraph under each one is its text |
+| Team key page | `<h2>Team tools`, `Campaign targeting and the model report are for`, `placeholder="Team key"`, `>Open<`, `That key didn't work.` |  |
+| Campaign targeting page | `Who should we send this to?`, `Pick a product, even a new one`, `Article id, or describe`, `Build audience`, `Matching products: pick one`, `New arrivals` |  |
+| Model report page | `How well does it work?`, `Offline evaluation on the final week` |  |
+| Product window (after clicking a product) | `You may also like`, `Nothing similar on sale right now.` |  |
+| Footer | `Fitted is a demo shop`, `>Team tools<` |  |
+| Loading and error messages | `Loading…`, `Nothing here yet.`, `The shop couldn't load.`, `Please check what you typed.` |  |
+
+### 15.3 Check on the laptop first
+
+**Where: laptop** (PowerShell, in the project folder)
+
+```
+.\fr serve
+```
+
+Open http://localhost:8080 and look at the pages you changed (this uses the small sample shop from Part 2, so the products differ, but the words are the same). If a page is blank or a button stops working, a quote mark or `<` was probably deleted: undo with Ctrl+Z in Notepad, save, and refresh. Press Ctrl+C in PowerShell to stop the app, then:
+
+```
+.\fr test
+```
+
+It should end with `40 passed`.
+
+### 15.4 Put the changes live
+
+**Where: laptop** (PowerShell), then **browser** (GitHub)
+
+```
+git add .
+git commit -m "Change the app's wording"
+git push
+```
+
+The push runs **ci**, and when it's green, **deploy** runs by itself (if no ci run appears within a minute, start **deploy** by hand as in 10.1). When deploy is green, open the app and press **Ctrl+F5** once, so the browser loads the new page instead of the copy it kept.

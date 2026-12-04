@@ -94,7 +94,7 @@ def test_clip_from_r2_loads_one_model_at_a_time(fake_r2, tmp_path, monkeypatch):
     np.testing.assert_allclose(np.linalg.norm(txt, axis=1), 1, atol=1e-5)
 
 
-def test_missing_clip_files_fall_back_to_the_dev_encoder(fake_r2, tmp_path, monkeypatch):
+def test_missing_clip_in_the_cloud_stops_instead_of_using_the_dev_encoder(fake_r2, tmp_path, monkeypatch):
     from fashionrec.serving.clip_runtime import load_runtime
     r2 = fake_r2({"v1/manifest.json": b"{}"})
     monkeypatch.setattr(art, "r2_client", lambda: r2)
@@ -102,7 +102,26 @@ def test_missing_clip_files_fall_back_to_the_dev_encoder(fake_r2, tmp_path, monk
     monkeypatch.setenv("ARTIFACTS_URI", "s3://fashion-models/v1")
     monkeypatch.setenv("ARTIFACTS_CACHE", str(tmp_path / "cache"))
     local = art.resolve_artifacts()
-    assert load_runtime(local, "clip").name != "clip"
+    with pytest.raises(RuntimeError, match="CLIP model could not be loaded from R2"):
+        load_runtime(local, "clip")
+    assert load_runtime(tmp_path / "laptop-folder", "clip").name == "dev"     # on the laptop the fallback stays
+
+
+def test_downloads_are_retried_after_a_hiccup(fake_r2, tmp_path, monkeypatch):
+    r2 = fake_r2({"v1/a.npy": b"data"})
+    real, fails = r2.download_file, [2]
+
+    def flaky(bucket, key, filename):
+        if fails[0]:
+            fails[0] -= 1
+            raise ConnectionError("connection reset")
+        real(bucket, key, filename)
+    r2.download_file = flaky
+    monkeypatch.setattr(art.time, "sleep", lambda s: None)
+    art._download(r2, "fashion-models", "v1/a.npy", tmp_path / "a.npy")
+    assert (tmp_path / "a.npy").read_bytes() == b"data"
+    with pytest.raises(Exception, match="NoSuchKey"):                        # a missing file isn't retried
+        art._download(r2, "fashion-models", "v1/missing.npy", tmp_path / "m.npy")
 
 
 def test_vectors_are_normalised_without_a_second_full_size_copy():

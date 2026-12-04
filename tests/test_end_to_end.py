@@ -153,3 +153,34 @@ def test_team_key(client, monkeypatch):
     assert client.get(f"/api/targeting/{aid}?k=5&key=s3cret-key").status_code == 200
     shopper = ["/api/customers/sample?n=1", "/api/search?q=red dress&k=3", f"/api/items/{aid}/similar?k=3", "/"]
     assert all(client.get(p).status_code == 200 for p in shopper)       # shopper pages never need the key
+
+
+def test_photo_search_reads_any_photo_and_explains_failures(client, monkeypatch):
+    import fashionrec.serving.app as appmod
+    for fmt, mode in [("PNG", "RGBA"), ("WEBP", "RGB"), ("JPEG", "CMYK"), ("GIF", "P")]:
+        buf = io.BytesIO()
+        Image.new(mode, (300, 200)).save(buf, fmt)
+        r = client.post("/api/search/image?k=3", files={"file": ("x", buf.getvalue())})
+        assert r.status_code == 200 and len(r.json()) == 3, (fmt, r.text)
+    assert client.post("/api/search/image", files={"file": ("x", b"not a photo")}).status_code == 400
+
+    class Broken:
+        name = "clip"
+
+        def encode_images(self, images):
+            raise RuntimeError("Failed to allocate memory")
+    monkeypatch.setitem(appmod.S, "enc", Broken())
+    buf = io.BytesIO()
+    Image.new("RGB", (50, 50)).save(buf, "PNG")
+    r = client.post("/api/search/image", files={"file": ("x", buf.getvalue())})
+    assert r.status_code == 500
+    assert r.json()["detail"]["reason"] == "RuntimeError: Failed to allocate memory"
+
+
+def test_page_lets_people_type():
+    """An on...= handler that returns false cancels the key press: nothing could be typed into any box (Dec 2026)."""
+    import re
+    from pathlib import Path
+    page = (Path(__file__).resolve().parent.parent / "src/fashionrec/serving/static/index.html").read_text("utf-8")
+    bad = re.findall(r"\.on(?:key\w+|input|beforeinput)\s*=\s*\(?\w*\)?\s*=>\s*[^{\s]", page)
+    assert not bad, f"key handlers must use {{ }} so they never return false: {bad}"

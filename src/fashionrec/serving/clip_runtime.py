@@ -137,6 +137,10 @@ class OnnxClip:
         folder = Path(folder)
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = 2
+        # No memory pool kept between calls: each search frees its working memory, so a busy app stays well
+        # inside Cloud Run's 2 GB instead of growing until it fails.
+        opts.enable_cpu_mem_arena = False
+        opts.enable_mem_pattern = False
         with large_file(folder, "clip_visual.onnx") as p:
             self.visual = ort.InferenceSession(str(p), opts, providers=["CPUExecutionProvider"])
         with large_file(folder, "clip_text.onnx") as p:
@@ -164,6 +168,12 @@ def load_runtime(artifacts: Path, kind: str):
         try:
             return OnnxClip(artifacts)
         except FileNotFoundError as e:
+            from .artifacts import is_remote
+            if is_remote(artifacts):
+                # In the cloud the dev encoder would answer every search with unrelated products. Stop instead,
+                # so the deploy fails with this message rather than the app quietly getting worse.
+                raise RuntimeError(f"the CLIP model could not be loaded from R2 ({e}); publish the model again "
+                                   "(guide 11.4) and redeploy") from e
             print(f"CLIP not available ({e}); using the dev encoder")
     from ..features.encoders import DevEncoder
     return DevEncoder()

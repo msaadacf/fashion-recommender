@@ -170,7 +170,7 @@ async function api(p, opt = {}) {
   const r = await fetch(p, opt);
   if (!r.ok) {
     const d = (await r.json().catch(() => ({}))).detail;
-    throw new ApiError(typeof d === "string" ? d : "Please check what you typed.", r.status);
+    throw new ApiError(typeof d === "string" ? d : d?.message || "Please check what you typed.", r.status);
   }
   return r.headers.get("content-type")?.includes("json") ? r.json() : r.text();
 }
@@ -179,7 +179,13 @@ const post = (p, body) => api(p, {method: "POST", headers: {"content-type": "app
 const logEvent = e => post("/api/events", e).catch(() => {});
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const imgUrl = it => `${CFG.image_base}/${it.image}`;
-const imgTag = it => it.has_image ? `<img loading="lazy" src="${imgUrl(it)}" alt="${esc(it.name)}" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'noimg',textContent:'no photo'}))">` : `<div class="noimg">no photo</div>`;
+const imgTag = it => it.has_image ? `<img loading="lazy" src="${imgUrl(it)}" alt="${esc(it.name)}" onerror="imgFailed(this)">` : `<div class="noimg">no photo</div>`;
+// The picture host turns some requests away when many load at once: try again a few times before giving up.
+function imgFailed(el) {
+  const n = +(el.dataset.tries || 0);
+  if (n < 3) { el.dataset.tries = n + 1; setTimeout(() => { el.src = el.src.split("?")[0] + "?r=" + (n + 1); }, 700 * 2 ** n); return; }
+  el.replaceWith(Object.assign(document.createElement("div"), {className: "noimg", textContent: "no photo"}));
+}
 
 function card(it, opts = {}) {
   const d = document.createElement("div"); d.className = "card";
@@ -228,7 +234,7 @@ async function unlock() {
   try { await teamApi("/api/metrics/online"); store.set("fitted_team_key", k); $("#teamkey").value = ""; $("#keyerr").textContent = ""; showTab("team", TAB.team); }
   catch (e) { TEAMKEY = ""; $("#keyerr").textContent = e.status === 401 ? "That key didn't work." : e.message; }
 }
-$("#keygo").onclick = unlock; $("#teamkey").onkeydown = e => e.key === "Enter" && unlock();
+$("#keygo").onclick = unlock; $("#teamkey").onkeydown = e => { if (e.key === "Enter") unlock(); };
 const teamFail = (el, e) => e.status === 401 ? lockTeam("Please enter the team key again.") : showErr(el, e);
 
 // ---------------- for you
@@ -268,7 +274,7 @@ async function showCustomer(id) {
 }
 $("#shuffle").onclick = loadCustomers;
 $("#cidgo").onclick = () => $("#cid").value.trim() && showCustomer($("#cid").value.trim());
-$("#cid").onkeydown = e => e.key === "Enter" && $("#cidgo").click();
+$("#cid").onkeydown = e => { if (e.key === "Enter") $("#cidgo").click(); };
 $("#model").onchange = () => CUR && showCustomer(CUR);
 
 // ---------------- new shopper
@@ -317,7 +323,7 @@ async function doSearch() {
   try { fill($("#qres"), await api(`/api/search?q=${encodeURIComponent(q.slice(0, 200))}&k=24`), {}, "No products match. Try other words."); }
   catch (e) { showErr($("#qres"), e); }
 }
-$("#qgo").onclick = doSearch; $("#q").onkeydown = e => e.key === "Enter" && doSearch();
+$("#qgo").onclick = doSearch; $("#q").onkeydown = e => { if (e.key === "Enter") doSearch(); };
 
 // ---------------- team: targeting
 async function loadNew() {
@@ -368,7 +374,7 @@ async function downloadCsv(aid) {
     $("#csvnote").textContent = `Saved audience_${aid}.csv`;
   } catch (e) { if (e.status === 401) lockTeam("Please enter the team key again."); else $("#csvnote").textContent = e.message; }
 }
-$("#tgo").onclick = findOrTarget; $("#taid").onkeydown = e => e.key === "Enter" && findOrTarget();
+$("#tgo").onclick = findOrTarget; $("#taid").onkeydown = e => { if (e.key === "Enter") findOrTarget(); };
 
 // ---------------- team: report
 const pct = x => (x * 100).toFixed(2) + "%";
