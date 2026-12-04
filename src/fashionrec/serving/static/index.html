@@ -57,7 +57,7 @@ tr.best td{font-weight:700}.bar{height:8px;background:var(--accent);border-radiu
 </head>
 <body>
 <header>
-  <div class="brand">Fitted<span class="teamtag">TEAM</span><small id="tagline">Clothes picked for you</small></div>
+  <div class="brand">Fitted<span class="teamtag">TEAM</span><small id="tagline">Fashion that you love</small></div>
   <nav id="nav-shop">
     <button data-tab="foryou" class="on">For you</button>
     <button data-tab="newshopper">New shopper</button>
@@ -218,7 +218,7 @@ function applyView() {
   VIEW = location.hash === "#team" ? "team" : "shop";
   document.body.classList.toggle("team", VIEW === "team");
   $("#nav-shop").hidden = VIEW !== "shop"; $("#nav-team").hidden = VIEW !== "team"; $("#backtoshop").hidden = VIEW !== "team";
-  $("#tagline").textContent = VIEW === "team" ? "Merchandising and marketing" : "Clothes picked for you";
+  $("#tagline").textContent = VIEW === "team" ? "Merchandising and marketing" : "Fashion that you love";
   $("#cfg").hidden = VIEW !== "team";
   $("#modal").classList.remove("on");
   showTab(VIEW, TAB[VIEW]);
