@@ -25,29 +25,29 @@ with a team key.
 ```mermaid
 flowchart LR
   subgraph Kaggle GPU notebook [Training: Kaggle GPU, monthly via GitHub Actions]
-    A[H&M CSVs + 105k photos] --> B[prepare: last 12 weeks, 200k customers]
+    A[H&M CSVs + 105k photos] --> B[prepare data]
     B --> C[CLIP ViT-B/32 image + text embeddings]
     B --> D1[ALS matrix factorization]
     B --> D2[LightGCN on customer-article graph]
     C --> D3[Two-tower with image/text/attribute features]
     B --> D4[Repurchase + trending]
-    D1 & D2 & D3 & D4 --> E[~120 candidates per customer + 38 features]
+    D1 & D2 & D3 & D4 --> E[around 120 candidates per customer + 38 features]
     E --> F1[LightGBM LambdaRank]
     E --> F2[DeepFM, written in PyTorch]
     F1 & F2 --> G[batch top-12 per customer]
   end
-  G --> N[(Neon Postgres + pgvector)]
+  G --> N[(Neon Postgres plus pgvector)]
   C --> R[(Cloudflare R2: model files, thumbnails)]
   D3 --> N
   R --> API
-  N --> API[FastAPI on Cloud Run: ONNX CLIP + user tower]
+  N --> API[FastAPI on Cloud Run: ONNX CLIP plus user tower]
   API --> UI[Web app]
   UI -- clicks / impressions --> N
 ```
 
-Two-stage design: cheap retrievers each propose candidates (that have high recall), a feature-rich ranker orders
+Two-stage design: cheap retrievers each propose candidates (that have high recall), a feature rich ranker orders
 them (high precision). Training is split by time exactly like the competition: rankers learn on week
-T-1, everything is scored on week T which no model has seen, then models are refit on all data for
+T-1 (where T = present week in dataset timeline), everything is scored on week T which no model has seen, then models are refit on all data for
 serving.
 
 ## Results
