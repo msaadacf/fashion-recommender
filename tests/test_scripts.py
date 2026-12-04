@@ -68,6 +68,11 @@ def test_smoke_test_reports_what_is_wrong(monkeypatch):
             return 200, [item]
         return 404, b"not found"                                  # the picture
     monkeypatch.setattr(st, "call", fake)
-    errors, _ = st.check("https://app")
+    monkeypatch.setattr(st, "missing_pictures", lambda bucket, keys: [])           # all pictures are in R2
+    errors, warnings = st.check("https://app")
     text = " ".join(errors)
-    assert "runs the dev encoder" in text and "RuntimeError: boom" in text and "No product picture loads" in text
+    assert "runs the dev encoder" in text and "RuntimeError: boom" in text and "picture" not in text
+    assert any("couldn't download" in w for w in warnings)        # a refused public download only warns (Dec 2026)
+    monkeypatch.setattr(st, "missing_pictures", lambda bucket, keys: list(keys))
+    errors, _ = st.check("https://app")
+    assert any("None of the product pictures are in the fashion-images bucket" in e for e in errors)

@@ -184,3 +184,27 @@ def test_page_lets_people_type():
     page = (Path(__file__).resolve().parent.parent / "src/fashionrec/serving/static/index.html").read_text("utf-8")
     bad = re.findall(r"\.on(?:key\w+|input|beforeinput)\s*=\s*\(?\w*\)?\s*=>\s*[^{\s]", page)
     assert not bad, f"key handlers must use {{ }} so they never return false: {bad}"
+
+
+def test_products_without_a_photo_stay_out_of_search(artifacts, tmp_path):
+    """Their text vector stands in for the photo one and text-to-text matches score far higher, so before Dec 2026
+    they filled the top of every text search on the full H&M data, each showing "no photo"."""
+    import shutil
+
+    import pandas as pd
+
+    from fashionrec.serving.store import LocalStore
+    src = artifacts[0] / "artifacts"
+    dst = tmp_path / "a"
+    shutil.copytree(src, dst)
+    items = pd.read_parquet(dst / "items.parquet")
+    no_photo = items.index[::2]
+    items.loc[no_photo, "has_image"] = False
+    items.to_parquet(dst / "items.parquet")
+    img, txt = np.load(dst / "img_emb.npy"), np.load(dst / "txt_emb.npy")
+    img[items.loc[no_photo, "aidx"].to_numpy()] = txt[items.loc[no_photo, "aidx"].to_numpy()]
+    np.save(dst / "img_emb.npy", img)
+    store = LocalStore(dst)
+    q = store.txt[int(items.loc[no_photo[0], "aidx"])]                 # a query worded like a no-photo product
+    for res in (store.search_vec(q, 20), store.similar(int(items.loc[no_photo[0], "aidx"]), 10)):
+        assert res and all(r["has_image"] for r in res)

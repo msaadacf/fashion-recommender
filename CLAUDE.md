@@ -41,6 +41,9 @@ features, LightGBM and DeepFM rankers, served by FastAPI. The full walkthrough i
 - In static/index.html, `el.onkeydown = e => e.key === "Enter" && go()` returns false for every other key, which
   cancels it: nothing can be typed. Write handlers with braces. tests/test_end_to_end.py checks this.
 - In the cloud the CLIP encoder must load (no silent fallback to the dev encoder), and downloads from R2 are retried.
-  scripts/smoke_test.py runs after each deploy: encoder, text search, photo search, product pictures.
+  scripts/smoke_test.py runs after each deploy: encoder, text search, photo search, product pictures. Pictures are
+  checked in R2 with HEAD (r2.dev refuses GitHub's machines with 403, so a public download only warns).
+- Search, similar items and new-shopper picks use `store.shown` (on sale and with a photo). A product without a
+  photo has its text vector as its image vector, which outscores every real photo in a text search.
 - All page text is in static/index.html (reason labels in serving/reasons.py); docs/GUIDE.md Part 15 tells the owner
   where each piece is, so update it when page text moves or changes.

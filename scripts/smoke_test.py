@@ -1,18 +1,25 @@
 """Check the live app after a deploy: it answers, uses the model's own encoder, text and photo search work, and
-product pictures load. Standard library only, so it runs on GitHub's machine without installing anything.
+the product pictures it shows are in the pictures bucket.
 
     python scripts/smoke_test.py https://fashionrec-xxxx-uc.a.run.app
 
-Exits with code 1 and plain messages (as GitHub ::error:: lines) when something is off.
+Pictures are checked in R2 itself (boto3 and the R2_* variables, as in the deploy workflow), because Cloudflare's
+r2.dev address often refuses downloads from data centres such as GitHub's (HTTP 403) while serving browsers fine.
+A refused public download is only a warning. Exits with code 1 and plain ::error:: lines when something is off.
 """
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 import urllib.error
 import urllib.request
 import uuid
+from pathlib import Path
+
+BROWSER = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                         "Chrome/131.0 Safari/537.36", "Accept": "image/avif,image/webp,image/*,*/*;q=0.8"}
 
 
 def call(url: str, data: bytes | None = None, headers: dict | None = None, timeout: int = 90):
@@ -41,6 +48,30 @@ def multipart(field: str, filename: str, data: bytes) -> tuple[bytes, str]:
     body = (f"--{b}\r\nContent-Disposition: form-data; name=\"{field}\"; filename=\"{filename}\"\r\n"
             "Content-Type: application/octet-stream\r\n\r\n").encode() + data + f"\r\n--{b}--\r\n".encode()
     return body, f"multipart/form-data; boundary={b}"
+
+
+def missing_pictures(bucket: str, keys: list[str]) -> list[str] | None:
+    """The keys not in the bucket, asked of R2 with the deploy's keys; None when boto3 or the R2 settings are absent."""
+    env = {k: os.environ.get(k, "").strip() for k in ("R2_ENDPOINT", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY")}
+    if not all(env.values()):
+        return None
+    try:
+        import boto3
+    except ImportError:
+        return None
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+    from fashionrec.dsn import clean_endpoint
+    s3 = boto3.client("s3", endpoint_url=clean_endpoint(env["R2_ENDPOINT"]), region_name="auto",
+                      aws_access_key_id=env["R2_ACCESS_KEY_ID"], aws_secret_access_key=env["R2_SECRET_ACCESS_KEY"])
+    missing = []
+    for k in keys:
+        try:
+            s3.head_object(Bucket=bucket, Key=k)
+        except Exception as e:
+            if getattr(e, "response", {}).get("Error", {}).get("Code") not in ("404", "NoSuchKey", "NotFound"):
+                raise
+            missing.append(k)
+    return missing
 
 
 def why(body) -> str:
@@ -84,21 +115,31 @@ def check(base: str) -> tuple[list[str], list[str]]:
         print(f"photo search: {len(res)} results")
         items += res
 
-    pics = [f"{cfg['image_base'].rstrip('/')}/{it['image']}" for it in items if it.get("has_image")][:12]
-    if cfg["image_base"].startswith("http") and pics:
-        bad = []
-        for u in pics:
-            c, _ = call(u, timeout=30)
-            if c != 200:
-                bad.append((c, u))
-            time.sleep(0.2)
-        print(f"product pictures: {len(pics) - len(bad)} of {len(pics)} load")
-        if len(bad) == len(pics):
-            errors.append(f"No product picture loads (first: HTTP {bad[0][0]} for {bad[0][1]}). Check IMAGE_BASE_URL "
-                          "(guide 9.2) and that the fashion-images bucket has the pictures (guide 11.4).")
-        elif bad:
-            warnings.append(f"{len(bad)} of {len(pics)} product pictures didn't load (first: HTTP {bad[0][0]} for "
-                            f"{bad[0][1]}).")
+    keys = [it["image"] for it in items if it.get("has_image")][:12]
+    bucket = os.environ.get("IMAGES_BUCKET", "fashion-images")
+    if keys:
+        try:
+            missing = missing_pictures(bucket, keys)
+        except Exception as e:
+            warnings.append(f"Couldn't look for the pictures in the {bucket} bucket ({type(e).__name__}: {e}).")
+            missing = None
+        if missing is not None:
+            print(f"product pictures in the {bucket} bucket: {len(keys) - len(missing)} of {len(keys)}")
+            if len(missing) == len(keys):
+                errors.append(f"None of the product pictures are in the {bucket} bucket (for example {missing[0]}). "
+                              "Run the Kaggle notebook again with PUBLISH = True: it uploads only what's missing.")
+            elif missing:
+                warnings.append(f"{len(missing)} of {len(keys)} product pictures are missing from the {bucket} "
+                                f"bucket (for example {missing[0]}).")
+        pic_base = cfg["image_base"].rstrip("/")
+        if pic_base.startswith("http"):
+            url = f"{pic_base}/{keys[0]}"
+            code, _ = call(url, headers=BROWSER, timeout=30)
+            if code == 200:
+                print(f"public picture address works: {url}")
+            else:
+                warnings.append(f"GitHub's machine couldn't download {url} (HTTP {code}). Cloudflare often refuses "
+                                "data centres; open that address in your browser: if the picture shows, all is well.")
     return errors, warnings
 
 

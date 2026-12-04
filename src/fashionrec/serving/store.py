@@ -57,6 +57,12 @@ class LocalStore:
             self.item_tt = np.load(p).astype(np.float32, copy=False)
         self.popular = np.load(a / "popular.npy")
         self.on_sale = np.flatnonzero(self.items["on_sale"].to_numpy())
+        # What search, similar items and new-shopper picks show: on sale AND with a photo. A product without a photo
+        # (about 400 in H&M) has its text vector standing in for the photo one, and text-to-text matches score far
+        # higher than text-to-photo ones, so those products used to fill the top of every text search.
+        on_sale = self.items["on_sale"].to_numpy(bool)
+        with_photo = on_sale & self.items["has_image"].to_numpy(bool)
+        self.shown = np.flatnonzero(with_photo) if with_photo.any() else self.on_sale
         self.product_code = self.items["article_id"].to_numpy() // 1000
         self.models = self.manifest["rankers"]
         self._user_tower = None
@@ -155,13 +161,13 @@ class LocalStore:
         """Similar-looking products that are still on sale, leaving out other colours of the same product."""
         s = self.img @ self.img[aidx] + 0.5 * (self.txt @ self.txt[aidx])
         same = np.flatnonzero(self.product_code == self.product_code[aidx])     # other colours of itself
-        idx = self._nearest(s, k, pool=self.on_sale, exclude=same)
+        idx = self._nearest(s, k, pool=self.shown, exclude=same)
         return self.item_cards(idx, extra={"score": [round(float(s[i]), 3) for i in idx]})
 
     def search_vec(self, q: np.ndarray, k: int = 24, text_weight: float = 0.5) -> list[dict]:
         """Text or photo search over products that are still on sale."""
         s = self.img @ q + text_weight * (self.txt @ q)
-        idx = self._nearest(s, k, pool=self.on_sale)
+        idx = self._nearest(s, k, pool=self.shown)
         return self.item_cards(idx, extra={"score": [round(float(s[i]), 3) for i in idx]})
 
     def new_arrivals(self, k: int = 48) -> list[dict]:
@@ -190,7 +196,7 @@ class LocalStore:
         vec = self.user_tower().run(None, {"hist_mean": mean.astype(np.float32),
                                            "hist_len": np.array([len(liked)], np.float32), "ucats": ucats})[0][0]
         s = self.item_tt @ vec
-        idx = self._nearest(s, k, pool=self.on_sale, exclude=liked)
+        idx = self._nearest(s, k, pool=self.shown, exclude=liked)
         return self.item_cards(idx, extra={"score": [round(float(s[i]), 3) for i in idx]})
 
     # ------------------------------------------------------------ targeting

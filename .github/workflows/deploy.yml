@@ -70,6 +70,10 @@ jobs:
           echo "::error::If the deploy step says the container failed to start, open the Logs URL printed in that step: the last red lines say why (guide Part 13, Cloud)."
 
       - name: Check the live app (search, photo search, pictures)
+        env:
+          R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: |
           URL=$(gcloud run services describe "$SERVICE" --region "$REGION" --format 'value(status.url)')
           python scripts/smoke_test.py "$URL"

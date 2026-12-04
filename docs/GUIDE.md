@@ -1,6 +1,6 @@
 # Fitted: Windows guide
 
-As of 3 Dec 2026.
+As of 4 Dec 2026.
 
 Every step from the zip file to a live app, written for your Dell Latitude 9420 on Windows with the project in `C:\Users\FG TECH\Desktop\fashion-recommender`. Each command says where to type it.
 
@@ -277,7 +277,7 @@ The API's own test page is at http://localhost:8080/docs, where you can call eac
 .\fr test
 ```
 
-About a minute. It should end with `40 passed`. These are the same tests GitHub runs on every push.
+About a minute. It should end with `41 passed`. These are the same tests GitHub runs on every push.
 
 To start the sample again from scratch later: `.\fr clean`, then 2.1 to 2.3.
 
@@ -923,7 +923,9 @@ Find the message you see in the left column. If it isn't here, open Claude Code 
 | Deploy stops at Check the published model: Not set in GitHub, No R2 bucket, or Couldn't read the model from R2 | The message names what to fix: the ARTIFACTS\_URI or R2\_ENDPOINT variable (9.2), or the R2\_ACCESS\_KEY\_ID or R2\_SECRET\_ACCESS\_KEY secret (9.1). |
 | Deploy: Keep only the 2 newest images fails with manifest is referenced by parent manifests | The app is live already; only the cleanup failed. It was a bug in zips before 2 Dec 2026 (evening): unzip the newest zip over your folder (1.5) and send it with 3.5. The next deploy cleans up the old images by itself. |
 | Deploy stops at Check the live app with Photo search failed, Text search failed or runs the dev encoder | The app is up but a search doesn't work. The Reason part of the message says why; paste the red lines to Claude Code. runs the dev encoder means the CLIP files couldn't be read from R2: publish again (11.4) and run deploy again. |
-| Deploy stops at Check the live app with No product picture loads, or warns that some pictures didn't load | HTTP 404 means the pictures aren't in the fashion-images bucket: run the Kaggle notebook again with PUBLISH = True (it uploads only what's missing). HTTP 429 means Cloudflare's free r2.dev address turned requests away for a moment; the shop retries pictures by itself. Any other code: check IMAGE\_BASE\_URL (9.2) and the bucket's public address (5.1). |
+| Deploy stops at Check the live app with None of the product pictures are in the fashion-images bucket | The pictures were never uploaded. Run the Kaggle notebook again with PUBLISH = True (it uploads only what's missing), then run deploy again. |
+| Yellow warning in Check the live app: GitHub's machine couldn't download ... (HTTP 403) | Nothing to fix. Cloudflare's free r2.dev address refuses downloads from data centres like GitHub's but serves browsers. Open the address it names in your browser; if the picture shows, all is well. |
+| Where is the full log of a deploy run? | On the run's page, click the deploy box (or deploy in the left list). Each step opens with a click; the failing one is marked with a red cross and opens by itself. |
 | Nothing can be typed into the search box or the team key box | A bug in zips before 3 Dec 2026. Unzip the newest zip over your folder (1.5) and send it with 3.5. |
 | Product pictures are broken | `IMAGE_BASE_URL` must be the r2.dev address with no slash at the end, and the bucket's public address must be enabled (5.1) |
 | `retrain` stops waiting after about 5.5 hours | The Kaggle run is still going. Let it finish, then publish by hand (11.4) |
@@ -1009,7 +1011,7 @@ Open http://localhost:8080 and look at the pages you changed (this uses the smal
 .\fr test
 ```
 
-It should end with `40 passed`.
+It should end with `41 passed`.
 
 ### 15.4 Put the changes live
 
