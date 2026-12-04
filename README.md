@@ -1,10 +1,9 @@
-# Fitted: a multimodal fashion recommender, built end to end
+# Fitted: a multimodal fashion recommender
 
-A production-style recommendation system for consumer fashion, trained on the 31 million purchases,
-1.4 million customers and 105k product photos of the
+I built this fully productionized recommendation system for consumer fashion. It is trained on H&M Fashion dataset that includes 31 million purchases across 1.4 million customers and over 105k product photos of the
 [H&M Personalized Fashion Recommendations](https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations)
-dataset and served as a live web app. It is not built on an LLM: it is a classic two-stage
-retrieval + ranking stack, the kind used in production at retailers and marketplaces.
+dataset. Please have a look at its live web app at: [Fitted](https://fashionrec-d6vo2lqs3a-uc.a.run.app). It's built on a classic two-stage
+retrieval + ranking stack recommendation engine, the usual kind that used in production at large retailers and marketplaces.
 
 **What a user can do in the app**
 
@@ -46,66 +45,29 @@ flowchart LR
   UI -- clicks / impressions --> N
 ```
 
-Two-stage design: cheap retrievers each propose candidates (high recall), a feature-rich ranker orders
+Two-stage design: cheap retrievers each propose candidates (that have high recall), a feature-rich ranker orders
 them (high precision). Training is split by time exactly like the competition: rankers learn on week
 T-1, everything is scored on week T which no model has seen, then models are refit on all data for
 serving.
 
 ## Results
 
-Filled in by the training run (`artifacts/metrics.json`, also shown in the app's Model report tab).
-Metric: MAP@12 on the last week of data, the official H&M metric.
+You can see how both LightGBM and DeepFM beat baseline of repurchase+popular across all key metrics.
 
-| Model | MAP@12 | Recall@12 |
-|---|---|---|
-| Trending items baseline | _run_ | _run_ |
-| Repurchase + trending | _run_ | _run_ |
-| ALS | _run_ | _run_ |
-| LightGCN | _run_ | _run_ |
-| Two-tower (CLIP image + text) | _run_ | _run_ |
-| **LightGBM ranker** | _run_ | _run_ |
-| **DeepFM ranker** | _run_ | _run_ |
+<img width="932" height="470" alt="image" src="https://github.com/user-attachments/assets/40f2dfea-3a5a-4749-8488-9ee8fef18cba" />
 
-Cold start (recall@10 when ranking articles that had zero sales before the test week):
-attributes only vs. + CLIP text vs. + CLIP image: _run_.
 
-## Stack (all free tiers, no time limit)
+## Stack (I deliberately used stack that came with no cost at all)
 
 | Piece | Service | Why |
 |---|---|---|
-| Training | Kaggle notebooks (free GPU, ~30 h/week) | the data lives there, no download needed |
+| Training | Kaggle notebooks (free GPU with 30 h/week) | the data lives there, no download needed |
 | API + UI | Google Cloud Run, request-based billing, scale to zero | 180k vCPU-s and 2M requests free per month |
 | Container registry | Google Artifact Registry | 0.5 GB free; the API image is ~210 MB because it has no PyTorch |
 | Database + vector search | Neon Postgres with pgvector (HNSW) | free plan, scales to zero |
 | Files | Cloudflare R2 | 10 GB free, no egress fees |
 | CI/CD, retraining, monitoring | GitHub Actions | free for public repos |
 
-## Run it on your laptop in 15 minutes (synthetic sample, no accounts)
-
-Windows (PowerShell, in the project folder; needs the Python install manager from python.org):
-```powershell
-.\fr setup      # installs Python 3.12 if needed, creates .venv, installs everything
-.\fr sample     # 4,000 customers, 1,091 articles with drawn photos
-.\fr train      # all models, evaluation and export, a few minutes on a laptop CPU
-.\fr serve      # then open http://localhost:8080
-.\fr test
-```
-
-macOS / Linux:
-```bash
-python3.12 -m venv .venv && source .venv/bin/activate
-pip install -r requirements-dev.txt && pip install -e . --no-deps
-make sample && make train && make serve
-make test
-```
-
-The sample generator writes data in the exact H&M schema (with drawn product photos), so the same
-code runs on the real dataset by switching to `configs/full.yaml`.
-
-The full setup (Kaggle training, R2, Neon, Cloud Run, GitHub Actions), written for Windows, is in
-[docs/GUIDE.md](docs/GUIDE.md).
-
-## Repository map
 
 ```
 src/fashionrec/
@@ -123,13 +85,14 @@ kaggle/        training notebook + kernel metadata for the Kaggle API
 tests/         end-to-end test: train -> evaluate -> export -> serve
 ```
 
-## Screenshots (synthetic sample run)
+## Screenshots
 
-These come from the built-in sample data with drawn product photos; replace them with screenshots of
-your live app after the first real training run.
 
-| For you | Shop by photo |
-|---|---|
-| ![For you](docs/screenshots/sample-for-you.png) | ![Shop by photo](docs/screenshots/sample-shop-by-photo.png) |
-| **Campaign targeting** | **Model report** |
-| ![Targeting](docs/screenshots/sample-targeting.png) | ![Report](docs/screenshots/sample-model-report.png) |
+<img width="890" height="465" alt="image" src="https://github.com/user-attachments/assets/04e8e784-a0bf-4cdc-9b9c-82afe1ce48cc" />
+
+<img width="914" height="465" alt="image" src="https://github.com/user-attachments/assets/4063c785-9be4-4452-9d9e-ff46d198e238" />
+
+------
+
+<img width="866" height="455" alt="image" src="https://github.com/user-attachments/assets/064d9259-54bc-4006-9c00-88a4c0a4c836" />
+
